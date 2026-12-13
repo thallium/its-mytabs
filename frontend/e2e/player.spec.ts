@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.ts";
-import { openTab, waitForDemoTab } from "./helpers.ts";
+import { findBackingTrackTabId, openTab, waitForDemoTab } from "./helpers.ts";
 
 test("player supports multi-track visibility, seeking and master volume", async ({ page, request }) => {
     await waitForDemoTab(request);
@@ -65,4 +65,23 @@ test("player navigation fits in one toolbar on desktop and mobile", async ({ pag
     await expect(tools.getByText("All settings")).toHaveAttribute("href", "/settings");
     await tools.getByTitle("Tabs", { exact: true }).click();
     await expect(page.locator(".my-navbar")).toBeVisible();
+});
+
+test("cursor survives navigation and reload, and Stop resets it", async ({ page, request }) => {
+    await waitForDemoTab(request);
+    await openTab(page, "synth");
+    await page.getByLabel("Seek").fill("60000");
+    const position = () => page.evaluate(() => window.api.timePosition);
+    await expect.poll(position).toBeGreaterThan(59900);
+    await page.getByRole("link", { name: "Tabs", exact: true }).click();
+    await expect(page.locator(".my-navbar")).toBeVisible();
+    await openTab(page, "synth", await findBackingTrackTabId(request));
+    await expect.poll(position).toBeLessThan(100);
+    await openTab(page, "synth");
+    await expect.poll(position).toBeGreaterThan(59900);
+    await expect(page.locator(".at-cursor-beat")).toBeInViewport();
+    await page.getByTitle("Stop").click();
+    await expect.poll(position).toBeLessThan(100);
+    await openTab(page, "synth");
+    await expect.poll(position).toBeLessThan(100);
 });

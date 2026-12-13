@@ -66,6 +66,7 @@ export default defineComponent({
             artist: "",
             youtube: {},
             tabID: -1,
+            cursorInitialized: false,
             tracks: [],
             showTrackList: window.innerWidth >= 800,
             visibleTracks: [],
@@ -403,6 +404,7 @@ export default defineComponent({
             // Load the AlphaTab
             await this.load(trackID);
 
+            window.addEventListener("pagehide", this.saveCursor);
             window.addEventListener("keydown", this.keyEvents);
 
             // Warm up the audio device on first interaction
@@ -442,6 +444,7 @@ export default defineComponent({
     beforeUnmount() {
         console.log("Before unmount");
         this.destroyContainer();
+        window.removeEventListener("pagehide", this.saveCursor);
         window.removeEventListener("keydown", this.keyEvents);
         window.removeEventListener("pointerdown", this.keepAudioDeviceAwake);
         this.closeKeepAwakeContext();
@@ -848,13 +851,38 @@ export default defineComponent({
                 // Exposing api to window for debugging
                 const api = this.api;
                 window.api = api;
+
+                // Rendering and audio initialization can finish in either order.
+                // Restore once so track changes and rerenders never rewind playback.
+                let revealCursor = false;
+                const restoreCursor = () => {
+                    if (this.api !== api || this.cursorInitialized || !api.player?.isReadyForPlayback || !api.boundsLookup?.isFinished) return;
+                    this.cursorInitialized = true;
+                    const tick = this.getConfig("cursorTick", 0);
+                    if (Number.isFinite(tick) && tick > 0 && tick < api.endTick && !this.playing) {
+                        // Auto-scroll stays off until Play, so reveal the restored beat once.
+                        revealCursor = true;
+                        api.tickPosition = tick;
+                    }
+                };
+                api.postRenderFinished.on(restoreCursor);
+
                 const updateTime = (event) => {
                     this.elapsed = event.currentTime;
                     this.duration = event.endTime;
                     this.tempo = Math.round(event.modifiedTempo || this.tempo);
                 };
                 this.api.midiLoaded.on(updateTime);
-                this.api.playerPositionChanged.on(updateTime);
+                this.api.playerPositionChanged.on((event) => {
+                    updateTime(event);
+                    if (!revealCursor || event.currentTick <= 0) return;
+                    revealCursor = false;
+                    // alphaTab resolves the beat and places its cursor on consecutive frames.
+                    requestAnimationFrame(() => requestAnimationFrame(() => {
+                        if (this.api !== api) return;
+                        this.$refs.viewport.querySelector(".at-cursor-beat")?.scrollIntoView({ block: "center", inline: "nearest" });
+                    }));
+                });
 
                 // Custom selection handles + "click keeps the selection" behavior
                 this.selectionController = setupSelection(this.$refs.bassTabContainer, this.api);
@@ -874,6 +902,7 @@ export default defineComponent({
                     // Restore the mixer after its handlers have finished.
                     queueMicrotask(() => {
                         if (this.api !== api) return;
+                        restoreCursor();
                         this.setMaster(this.master);
                         if (this.currentAudio === "synth") {
                             for (const item of this.tracks) {
@@ -1034,7 +1063,15 @@ export default defineComponent({
             });
         },
 
+        saveCursor() {
+            if (!this.cursorInitialized || !this.api) return;
+            const tick = this.api.tickPosition;
+            if (Number.isFinite(tick)) this.setConfig("cursorTick", tick);
+        },
+
         destroyContainer() {
+            this.saveCursor();
+            this.cursorInitialized = false;
             this.api?.destroy();
             this.api = undefined;
 
