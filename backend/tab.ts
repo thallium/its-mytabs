@@ -1,3 +1,4 @@
+import { recoverGpMetadata } from "./gp_metadata.ts";
 import { checkAudioFormat, checkFilename, flacToOgg, tabDir } from "./util.ts";
 import * as fs from "@std/fs";
 import * as path from "@std/path";
@@ -82,6 +83,19 @@ export async function getConfigJSON(id: string, excludeAudio = false): Promise<C
 
             // Override the id, in case the folder name changed
             config.tab.id = id;
+
+            const tab = config.tab;
+            if (/\.gp[345]$/i.test(tab.filename) && (tab.artist.includes("\uFFFD") || tab.title.includes("\uFFFD"))) {
+                try {
+                    using file = await Deno.open(getTabFilePath(tab));
+                    const header = new Uint8Array(1024);
+                    const count = await file.read(header);
+                    if (count) recoverGpMetadata(tab, header.subarray(0, count));
+                } catch (error) {
+                    // A missing score can still be relinked using the stored config.
+                    if (!(error instanceof Deno.errors.NotFound)) console.warn("Cannot read score metadata", error);
+                }
+            }
 
             // Scan directory for audio files and merge with stored metadata
             if (!excludeAudio) {
