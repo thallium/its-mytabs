@@ -27,26 +27,26 @@ test.describe("track controls", () => {
         await expect(page.locator(".track-list .track").nth(1)).toHaveClass(/active/);
     });
 
-    test("solo mutes the other tracks and can be undone", async ({ page, request }) => {
+    test("multiple solos toggle independently and preserve manual mutes", async ({ page, request }) => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        const soloButtons = page.locator(".track-list .track .solo");
-        const muteButtons = page.locator(".track-list .track .mute");
+        const solos = page.locator(".track-list .solo");
+        const mutes = page.locator(".track-list .mute");
+        await mutes.nth(2).click();
+        await solos.nth(0).click();
+        await solos.nth(1).click();
+        await expect(page.locator(".solo.active")).toHaveCount(2);
+        await expect(solos.nth(0)).toHaveAttribute("aria-pressed", "true");
+        await expect(solos.nth(1)).toHaveAttribute("aria-pressed", "true");
 
-        await soloButtons.nth(0).click();
-        await expect(soloButtons.nth(0)).toHaveClass(/active/);
-        // All other tracks are muted alongside the solo
-        for (let i = 1; i < 4; i++) {
-            await expect(muteButtons.nth(i)).toHaveClass(/active/);
-        }
-
-        // Un-solo restores everything
-        await soloButtons.nth(0).click();
-        await expect(soloButtons.nth(0)).not.toHaveClass(/active/);
-        for (let i = 0; i < 4; i++) {
-            await expect(muteButtons.nth(i)).not.toHaveClass(/active/);
-        }
+        await solos.nth(0).click();
+        await expect(solos.nth(0)).toHaveAttribute("aria-pressed", "false");
+        await expect(solos.nth(1)).toHaveAttribute("aria-pressed", "true");
+        await solos.nth(1).click();
+        await expect(page.locator(".solo.active")).toHaveCount(0);
+        await expect(page.locator(".mute.active")).toHaveCount(1);
+        await expect(mutes.nth(2)).toHaveAttribute("aria-pressed", "true");
     });
 
     test("mute toggles the track and can be undone", async ({ page, request }) => {

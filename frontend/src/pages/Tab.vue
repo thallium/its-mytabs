@@ -92,8 +92,6 @@ export default defineComponent({
             speed: 100,
             ready: false,
             selectedTrack: 0,
-            soloTrackID: -1,
-            muteTrackList: {},
             currentAudio: "synth",
             youtubeList: [],
             audioList: [],
@@ -882,7 +880,9 @@ export default defineComponent({
                         if (this.currentAudio === "synth") {
                             for (const item of this.tracks) {
                                 this.applyTrackVolume(item);
-                                if (this.muteTrackList[item.id]) api.changeTrackMute([api.score.tracks[item.id]], true);
+                                const track = api.score.tracks[item.id];
+                                if (item.muted) api.changeTrackMute([track], true);
+                                if (item.solo) api.changeTrackSolo([track], true);
                             }
                         }
                     });
@@ -1005,6 +1005,8 @@ export default defineComponent({
                             kind: staff.isPercussion ? "drums" : strings.length ? strings.length + "-string" : "standard",
                             id: track.index,
                             volume: 100,
+                            solo: false,
+                            muted: false,
                             name,
                             program: track.playbackInfo.program,
                         });
@@ -1051,10 +1053,8 @@ export default defineComponent({
             this.isLooping = false;
             this.speed = 100;
             this.scrollMode = ScrollMode.Continuous;
-            this.soloTrackID = -1;
             this.youtube = {};
             this.simpleSyncSecond = -1;
-            this.muteTrackList = {};
             this.playbackRange = null;
             this.savedPlaybackRange = null;
             clearTimeout(this.playbackRangeRestoreTimer);
@@ -1671,46 +1671,14 @@ export default defineComponent({
             this.showAudioList = false;
         },
 
-        toggleSolo(trackID) {
-            if (!this.api) {
-                return;
-            }
-
-            if (this.soloTrackID === trackID) {
-                this.api.changeTrackMute(this.api.score.tracks, false);
-                this.soloTrackID = -1;
-                this.muteTrackList = {};
-            } else {
-                const muteList = [];
-                const soloList = [];
-
-                for (const track of this.api.score.tracks) {
-                    if (track.index !== trackID) {
-                        muteList.push(track);
-                        this.muteTrackList[track.index] = true;
-                    } else {
-                        soloList.push(track);
-                        this.muteTrackList[track.index] = false;
-                    }
-                }
-
-                this.api.changeTrackMute(muteList, true);
-                this.api.changeTrackMute(soloList, false);
-
-                this.soloTrackID = trackID;
-            }
+        toggleSolo(item) {
+            item.solo = !item.solo;
+            this.api.changeTrackSolo([this.api.score.tracks[item.id]], item.solo);
         },
 
-        toggleMute(trackID) {
-            this.soloTrackID = -1;
-
-            this.muteTrackList[trackID] = !this.muteTrackList[trackID];
-
-            const mute = this.muteTrackList[trackID];
-
-            this.api.changeTrackMute([
-                this.api.score.tracks[trackID],
-            ], mute);
+        toggleMute(item) {
+            item.muted = !item.muted;
+            this.api.changeTrackMute([this.api.score.tracks[item.id]], item.muted);
         },
 
         toggleVolume(item, volume) {
@@ -1881,8 +1849,8 @@ export default defineComponent({
                         @click="expandedTrack = expandedTrack === track.id ? null : track.id">
                         <ChevronDown />
                     </button>
-                    <button class="mute" :disabled="currentAudio !== 'synth'" :class="{ active: muteTrackList[track.id] }" title="Mute" @click="toggleMute(track.id)">M</button>
-                    <button class="solo" :disabled="currentAudio !== 'synth'" :class="{ active: soloTrackID === track.id }" title="Solo" @click="toggleSolo(track.id)">S</button>
+                    <button class="mute" :disabled="currentAudio !== 'synth'" :aria-pressed="track.muted" :class="{ active: track.muted }" title="Mute" @click="toggleMute(track)">M</button>
+                    <button class="solo" :disabled="currentAudio !== 'synth'" :aria-pressed="track.solo" :class="{ active: track.solo }" title="Solo" @click="toggleSolo(track)">S</button>
                     <label class="track-volume" v-if="expandedTrack === track.id">
                         <input type="range" min="0" max="100" step="1" :disabled="currentAudio !== 'synth'" :aria-label="track.name + ' volume'" :value="track.volume"
                             @input="toggleVolume(track, $event.target.valueAsNumber)" />

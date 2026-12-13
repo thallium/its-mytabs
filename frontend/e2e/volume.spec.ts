@@ -33,6 +33,12 @@ test("mixer controls audible synth output", async ({ page, request }) => {
     await expect.poll(peak).toBeGreaterThan(.0001);
     await slider.fill("0");
     await expect.poll(peak).toBe(0);
+    // With the first solo silent, adding a second must restore sound.
+    const secondSolo = page.locator(".track-list .solo").nth(1);
+    await secondSolo.click();
+    await expect.poll(peak).toBeGreaterThan(.0001);
+    await secondSolo.click();
+    await expect.poll(peak).toBe(0);
     await slider.fill("100");
     await expect.poll(peak).toBeGreaterThan(.0001);
     await page.getByLabel("Master volume").fill("0");
