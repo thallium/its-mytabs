@@ -995,6 +995,7 @@ export default defineComponent({
                         }
                         this.tracks.push({
                             id: track.index,
+                            volume: 100,
                             name,
                             program: track.playbackInfo.program,
                         });
@@ -1697,11 +1698,12 @@ export default defineComponent({
             ], mute);
         },
 
-        toggleVolume(trackID, volume) {
+        toggleVolume(item, volume) {
+            item.volume = volume;
             if (!this.api) {
                 return;
             }
-            const track = this.api.score.tracks.find(({ index }) => index === trackID);
+            const track = this.api.score.tracks.find(({ index }) => index === item.id);
             this.api.changeTrackVolume(track, volume / 100);
         },
 
@@ -1881,7 +1883,8 @@ export default defineComponent({
                     <div class="list-button solo" @click="toggleSolo(track.id)" :class="{ active: soloTrackID === track.id }">Solo</div>
                     <div class="list-button mute" @click="toggleMute(track.id)" :class="{ active: muteTrackList[track.id] }">Mute</div>
                     <div class="list-button select-percentage">
-                        Volume: <input type="number" min="0" max="1000" step="1" value="100" @change="toggleVolume(track.id, $event.target.value)" /> (%)
+                        <input type="range" min="0" max="1000" step="1" :aria-label="track.name + ' volume'" :value="track.volume" @input="toggleVolume(track, $event.target.valueAsNumber)" />
+                        <span>{{ track.volume }}%</span>
                     </div>
                 </div>
             </div>
@@ -2140,6 +2143,19 @@ $padding: 20px;
 
 .track-list {
     .track {
+        .select-percentage {
+            input {
+                width: 120px;
+                cursor: pointer;
+            }
+
+            span {
+                width: 5ch;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+
         .list-button {
             background-color: lighten($color, 10%);
             border-right: 1px solid darken($color, 5%);

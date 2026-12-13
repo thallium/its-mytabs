@@ -67,15 +67,17 @@ test.describe("track controls", () => {
         await expect(muteButtons.nth(0)).not.toHaveClass(/active/);
     });
 
-    test("track volume input is accepted", async ({ page, request }) => {
+    test("track volume slider updates immediately", async ({ page, request }) => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
         await page.click(".track-selector .button");
         const volumeInput = page.locator(".track-list .track .select-percentage input").nth(0);
 
+        await expect(volumeInput).toHaveAttribute("type", "range");
+        await expect(volumeInput).toHaveValue("100");
         await volumeInput.fill("60");
-        await volumeInput.press("Tab");
+        await expect(page.locator(".track-list .select-percentage").first()).toHaveText("60%");
         await expect(volumeInput).toHaveValue("60");
     });
 
