@@ -62,9 +62,7 @@ export default defineComponent({
         async load() {
             this.isLoading = true;
             try {
-                const res = await fetch(baseURL + `/api/tab/${this.tabID}`, {
-                    credentials: "include",
-                });
+                const res = await fetch(baseURL + `/api/tab/${this.tabID}`);
                 await checkFetch(res);
                 const data = await res.json();
                 this.tab = data.tab;
@@ -82,14 +80,12 @@ export default defineComponent({
                 const tabID = this.$route.params.id;
                 const res = await fetch(baseURL + `/api/tab/${tabID}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
                         title: this.tab.title,
                         artist: this.tab.artist,
-                        public: this.tab.public,
                     }),
                 });
 
@@ -125,7 +121,6 @@ export default defineComponent({
 
                 const res = await fetch(baseURL + `/api/tab/${tabID}/youtube`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -149,7 +144,6 @@ export default defineComponent({
                 const tabID = this.tab.id;
                 res = await fetch(baseURL + `/api/tab/${tabID}/youtube/${video.videoID}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -181,7 +175,6 @@ export default defineComponent({
 
                 const res = await fetch(baseURL + `/api/tab/${tabID}/youtube/${video.videoID}`, {
                     method: "DELETE",
-                    credentials: "include",
                 });
 
                 await checkFetch(res);
@@ -219,7 +212,6 @@ export default defineComponent({
 
                 const response = await fetch(baseURL + `/api/tab/${this.tabID}/replace`, {
                     method: "POST",
-                    credentials: "include",
                     body: formData,
                 });
 
@@ -252,7 +244,6 @@ export default defineComponent({
 
                 const response = await fetch(baseURL + `/api/tab/${this.tabID}/audio`, {
                     method: "POST",
-                    credentials: "include",
                     body: formData,
                 });
 
@@ -280,7 +271,6 @@ export default defineComponent({
                 const encoded = encodeURIComponent(audio.filename);
                 res = await fetch(baseURL + `/api/tab/${tabID}/audio/${encoded}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -313,7 +303,6 @@ export default defineComponent({
 
                 const res = await fetch(baseURL + `/api/tab/${tabID}/audio/${encoded}`, {
                     method: "DELETE",
-                    credentials: "include",
                 });
 
                 await checkFetch(res);
@@ -330,9 +319,7 @@ export default defineComponent({
         },
 
         async getSeparateStatus() {
-            const res = await fetch(baseURL + "/api/separate/status", {
-                credentials: "include",
-            });
+            const res = await fetch(baseURL + "/api/separate/status");
             await checkFetch(res);
             return await res.json();
         },
@@ -423,7 +410,6 @@ export default defineComponent({
                 const encoded = encodeURIComponent(audio.filename);
                 const res = await fetch(baseURL + `/api/tab/${tabID}/audio/${encoded}/${operation}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -548,7 +534,6 @@ export default defineComponent({
             try {
                 const res = await fetch(baseURL + `/api/tab/${this.tabID}/open-folder`, {
                     method: "POST",
-                    credentials: "include",
                 });
                 await checkFetch(res);
                 notify({ text: "Opened folder in file manager", type: "success" });
@@ -561,7 +546,6 @@ export default defineComponent({
             try {
                 const res = await fetch(baseURL + `/api/tab/${this.tabID}/open-external`, {
                     method: "POST",
-                    credentials: "include",
                 });
                 await checkFetch(res);
                 notify({ text: "Opened with external application", type: "success" });
@@ -618,15 +602,6 @@ export default defineComponent({
                 <div class="mb-3">
                     <label for="tabArtist" class="form-label">Artist</label>
                     <input type="text" class="form-control" id="tabArtist" v-model="tab.artist">
-                </div>
-
-                <!-- Public (Dropdown) -->
-                <div class="mb-3">
-                    <label for="tabPublic" class="form-label">Share to public</label>
-                    <select class="form-control" id="tabPublic" v-model="tab.public">
-                        <option :value="false">Private</option>
-                        <option :value="true">Public</option>
-                    </select>
                 </div>
 
                 <!-- Save -->

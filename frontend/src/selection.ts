@@ -4,22 +4,11 @@ import { play } from "@foleyjs/core";
 type Beat = alphaTab.model.Beat;
 type AlphaTabApi = alphaTab.AlphaTabApi;
 type PlaybackHighlightChangeEventArgs = alphaTab.PlaybackHighlightChangeEventArgs;
-const PlayerState = alphaTab.synth.PlayerState;
-
-/**
- * Internal alphaTab fields used to tell a plain click apart from a drag and to
- * compute repeat-aware ticks. They are not part of the public API, but are the
- * same internals the alphaTab maintainers' own selection-handle demo relies on.
- */
+// Repeat-aware bar starts are not yet exposed on the public score model.
 interface SelectionInternals {
-    _selectionStart?: { beat: Beat; bounds?: unknown };
-    _selectionEnd?: { beat: Beat; bounds?: unknown };
     _tickCache?: {
         getMasterBarStart(masterBar: unknown): number;
-        getBeatStart(beat: Beat): number;
     };
-    _currentBeat?: Beat | null;
-    _player?: { state: alphaTab.synth.PlayerState };
 }
 
 export interface SelectionController {
@@ -106,7 +95,9 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
 
     container.appendChild(wrapper);
 
-    const originalApply = api.applyPlaybackRangeFromHighlight.bind(api);
+    const player = api.settings.player;
+    const allowSelection = player.enablePlaybackRangeSelection;
+    const allowSeek = player.enableSeekToClick;
 
     /** The locked selection that must not be replaced by a new score drag. */
     let lockedStart: Beat | undefined;
@@ -116,25 +107,21 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
     let isScoreDrag = false;
     let dragging: DragType | undefined;
 
-    function sameBeat(a: Beat, b: Beat): boolean {
-        return (
-            a === b ||
-            (a.voice?.bar?.index === b.voice?.bar?.index &&
-                a.index === b.index &&
-                a.absolutePlaybackStart === b.absolutePlaybackStart)
-        );
-    }
-
     function lockSelection(start: Beat, end: Beat) {
         lockedStart = start;
         lockedEnd = end;
         isLocked = true;
+        // Keep alphaTab from starting a replacement selection on mouse down.
+        // The handles can still commit a range through the public API.
+        player.enablePlaybackRangeSelection = false;
     }
 
     function unlockSelection() {
         lockedStart = undefined;
         lockedEnd = undefined;
         isLocked = false;
+        player.enablePlaybackRangeSelection = allowSelection;
+        player.enableSeekToClick = allowSeek;
     }
 
     function hideHandles() {
@@ -180,20 +167,9 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
     function onHighlightChanged(e: PlaybackHighlightChangeEventArgs) {
         const hasSelection = !!e.startBeat && !!e.endBeat;
 
-        if (isScoreDrag) {
-            if (isLocked) {
-                // A locked selection is frozen: cancel any drag preview so the
-                // committed highlight stays put while dragging over the score.
-                if (!hasSelection || !sameBeat(e.startBeat!, lockedStart!) || !sameBeat(e.endBeat!, lockedEnd!)) {
-                    api.highlightPlaybackRange(lockedStart!, lockedEnd!);
-                }
-                return;
-            }
-            // Fresh (not yet committed) selection preview from a score drag
-            if (hasSelection) {
-                lockedStart = e.startBeat;
-                lockedEnd = e.endBeat;
-            }
+        if (isScoreDrag && !isLocked) {
+            lockedStart = e.startBeat;
+            lockedEnd = e.endBeat;
             positionHandles(e);
             return;
         }
@@ -215,67 +191,23 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
 
     api.playbackRangeHighlightChanged.on(onHighlightChanged);
 
-    function onBeatMouseDown() {
+    function onBeatMouseDown(beat: Beat) {
         isScoreDrag = true;
+        if (isLocked && lockedStart && lockedEnd) {
+            player.enableSeekToClick = allowSeek && isInsideSelection(api, lockedStart, lockedEnd, beat);
+            if (!player.enableSeekToClick) play("error");
+        }
     }
+
     function onBeatMouseUp() {
         isScoreDrag = false;
+        player.enableSeekToClick = allowSeek;
+        if (!isLocked && api.playbackRange && lockedStart && lockedEnd) {
+            lockSelection(lockedStart, lockedEnd);
+        }
     }
     api.beatMouseDown.on(onBeatMouseDown);
     api.beatMouseUp.on(onBeatMouseUp);
-
-    /**
-     * Wrap alphaTab's selection commit:
-     * - A locked selection can never be replaced by dragging the score.
-     * - Dragging the handles still expands the locked range.
-     * - A plain click only seeks and keeps the locked selection.
-     */
-    api.applyPlaybackRangeFromHighlight = function (this: AlphaTabApi) {
-        const internal = this as unknown as SelectionInternals;
-        const start = internal._selectionStart;
-        const end = internal._selectionEnd;
-        const isDrag = !!start && !!end && start.beat !== end.beat;
-
-        if (isDrag) {
-            if (dragging !== undefined) {
-                // Handle drag: commit the expanded range and keep it locked
-                originalApply();
-                lockSelection(internal._selectionStart!.beat, internal._selectionEnd!.beat);
-                return;
-            }
-            if (isLocked) {
-                // Score drag with a locked selection: keep the range, only make
-                // sure the highlight is still the locked one.
-                this.highlightPlaybackRange(lockedStart!, lockedEnd!);
-                return;
-            }
-            // Fresh selection from a score drag
-            originalApply();
-            lockSelection(internal._selectionStart!.beat, internal._selectionEnd!.beat);
-            return;
-        }
-
-        // Plain click (or zero-length drag): seek only, never clear.
-        if (start?.beat) {
-            if (isLocked && lockedStart && lockedEnd && !isInsideSelection(this, lockedStart, lockedEnd, start.beat)) {
-                // Clicked outside the locked range: ignore it, keep the
-                // selection, and give audible feedback that it's blocked.
-                play("error");
-                this.highlightPlaybackRange(lockedStart, lockedEnd);
-                return;
-            }
-            internal._currentBeat = null;
-            const tickCache = internal._tickCache;
-            if (internal._player?.state === PlayerState.Paused && tickCache) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (internal as any)._cursorUpdateTick?.(tickCache.getBeatStart(start.beat), false, 1);
-            }
-            this.tickPosition = getBeatTick(this, start.beat);
-        }
-        if (isLocked && lockedStart && lockedEnd) {
-            this.highlightPlaybackRange(lockedStart, lockedEnd);
-        }
-    };
 
     function onPointerDown(type: DragType, e: PointerEvent) {
         e.preventDefault();
@@ -324,8 +256,6 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
             return;
         }
         e.preventDefault();
-        // Commit before clearing the drag flag so the wrapped
-        // applyPlaybackRangeFromHighlight still sees it as a handle drag.
         api.applyPlaybackRangeFromHighlight();
         dragging = undefined;
         document.body.classList.remove("at-selection-handle-drag");
@@ -361,7 +291,7 @@ export function setupSelection(container: HTMLElement, api: AlphaTabApi): Select
             api.playbackRangeHighlightChanged.off(onHighlightChanged);
             api.beatMouseDown.off(onBeatMouseDown);
             api.beatMouseUp.off(onBeatMouseUp);
-            api.applyPlaybackRangeFromHighlight = originalApply;
+            unlockSelection();
             document.body.classList.remove("at-selection-handle-drag");
             wrapper.remove();
         },

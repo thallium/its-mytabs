@@ -2,7 +2,6 @@
 import { defineComponent } from "vue";
 import { notify } from "@kyvg/vue3-notification";
 import { baseURL, getSetting } from "../app.js";
-import { isLoggedIn } from "../auth-client.js";
 import TabItem from "../components/TabItem.vue";
 
 export default defineComponent({
@@ -14,7 +13,6 @@ export default defineComponent({
         return {
             tabList: [],
             ready: false,
-            isLoggedIn: false,
             searchQuery: "",
             setting: {},
             recentLimit: 20,
@@ -22,19 +20,11 @@ export default defineComponent({
     },
 
     async mounted() {
-        this.isLoggedIn = await isLoggedIn();
         this.setting = getSetting();
 
-        if (!this.isLoggedIn) {
-            this.$router.push("/login");
-            return;
-        }
-
         try {
-            const res = await fetch(baseURL + "/api/tabs", { credentials: "include" });
+            const res = await fetch(baseURL + "/api/tabs");
             const data = await res.json();
-            // The API can return { ok: false } without a tabs array (e.g. an
-            // expired session), so guard against assigning undefined.
             this.tabList = Array.isArray(data.tabs) ? data.tabs : [];
             this.ready = true;
 
@@ -116,7 +106,6 @@ export default defineComponent({
             try {
                 const res = await fetch(baseURL + `/api/tab/${id}`, {
                     method: "DELETE",
-                    credentials: "include",
                 });
 
                 if (res.status === 200) {

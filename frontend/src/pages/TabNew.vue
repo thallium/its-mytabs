@@ -45,7 +45,6 @@ export default defineComponent({
 
                     const res = await fetch(baseURL + "/api/new-tab", {
                         method: "POST",
-                        credentials: "include",
                         body: formData,
                     });
 
@@ -83,7 +82,6 @@ export default defineComponent({
             try {
                 const res = await fetch(baseURL + `/api/new-tab/template/${type}`, {
                     method: "POST",
-                    credentials: "include",
                 });
 
                 if (!res.ok) {

@@ -7,7 +7,6 @@ test.describe("track names", () => {
         const tabId = await findBackingTrackTabId(request);
         await openTab(page, "synth", tabId);
 
-        await page.click(".track-selector .button");
         const names = (
             await page.locator(".track-list .track .name").allTextContents()
         ).map((n) => n.trim());

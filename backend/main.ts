@@ -1,9 +1,8 @@
 import { serve, ServerType } from "@hono/node-server";
 import { Context, Hono } from "@hono/hono";
 import * as fs from "@std/fs";
-import { auth, checkLogin, getCurrentSession, isFinishSetup, isLoggedIn } from "./auth.ts";
-import { SignUpSchema, SyncRequestSchema, UpdateTabFavSchema, UpdateTabInfoSchema, YoutubeAddDataSchema } from "./zod.ts";
-import { db, hasUser, isInitDB, kv, migrate } from "./db.ts";
+import { SyncRequestSchema, UpdateTabFavSchema, UpdateTabInfoSchema, YoutubeAddDataSchema } from "./zod.ts";
+import { isInitDB, kv, migrate } from "./db.ts";
 import { cors } from "@hono/hono/cors";
 import { serveStatic } from "@hono/hono/deno";
 import { appVersion, checkFilename, dataDir, devOriginList, getFrontendDir, getSourceDir, host, isDemoMode, isDev, port, start, tabDir } from "./util.ts";
@@ -107,57 +106,31 @@ export async function main() {
     });
 
     // Socket Controller
-    const io = socketIO(httpServer);
+    socketIO(httpServer);
 
     // CORS for development
     if (isDev()) {
         app.use(
             "/api/*",
             cors({
-                credentials: true,
                 origin: devOriginList,
             }),
         );
     }
 
-    // Better-Auth routes
-    app.all("/api/auth/*", (c) => {
-        return auth.handler(c.req.raw);
-    });
-
-    // Is Disable Sign Up
-    app.get("/api/is-finish-setup", (c) => {
-        return c.json(isFinishSetup());
-    });
-
-    // Register Admin account
-    app.post("/register", async (c) => {
-        try {
-            if (hasUser()) {
-                return c.json({ error: "User already exists" }, 400);
+    // The hosted demo exposes only the sample and its playback files.
+    if (isDemoMode) {
+        app.use("/api/*", async (c, next) => {
+            if (c.req.method !== "GET" || !/^\/api\/tab\/1(?:\/file|\/audio\/[^/]+)?$/.test(c.req.path)) {
+                return c.json({ ok: false, msg: "Demo mode is read-only" }, 403);
             }
-
-            const body = SignUpSchema.parse(await c.req.json());
-
-            const data = await auth.api.signUpEmail({
-                body,
-            });
-
-            return c.json(data);
-        } catch (e) {
-            if (e instanceof Error) {
-                return c.json({ error: e.message }, 400);
-            } else {
-                return c.json({ error: "Unknown error" }, 400);
-            }
-        }
-    });
+            await next();
+        });
+    }
 
     // New Tab
     app.post("/api/new-tab", async (c) => {
         try {
-            await checkLogin(c);
-
             const form = await c.req.formData();
             const file = form.get("file");
 
@@ -202,8 +175,6 @@ export async function main() {
     // Create Empty Tab
     app.post("/api/new-tab/template/:type", async (c) => {
         try {
-            await checkLogin(c);
-
             const templateTypeList: Record<string, string> = {
                 bass: "./extra/empty-bass.gp",
                 guitar: "./extra/empty-guitar.gp",
@@ -244,8 +215,6 @@ export async function main() {
     // Get Tab List
     app.get("/api/tabs", async (c) => {
         try {
-            await checkLogin(c);
-
             const tabList = await getAllTabs();
 
             return c.json({
@@ -267,13 +236,9 @@ export async function main() {
                 throw new Error("Config.json not found");
             }
 
-            if (!config.tab.public) {
-                await checkLogin(c);
-            }
-
             config = await fixMissingTab(config);
 
-            const filePath = (await isLoggedIn(c)) ? getTabFullFilePath(config.tab) : "";
+            const filePath = isDemoMode ? "" : getTabFullFilePath(config.tab);
 
             // Record the last time this tab was opened so the home page can show
             // a "recent tabs" list.
@@ -295,7 +260,6 @@ export async function main() {
     // Edit Tab
     app.post("/api/tab/:id", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const body = await c.req.json();
@@ -314,7 +278,6 @@ export async function main() {
     // Update Tab Favorite Status
     app.post("/api/tab/:id/fav", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const body = await c.req.json();
@@ -333,7 +296,6 @@ export async function main() {
     // Replace Tab File
     app.post("/api/tab/:id/replace", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const tab = await getTab(id);
@@ -370,7 +332,6 @@ export async function main() {
     // Delete Tab
     app.delete("/api/tab/:id", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             await deleteTab(id);
@@ -386,7 +347,6 @@ export async function main() {
     // Add Audio
     app.post("/api/tab/:id/audio", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const tab = await getTab(id);
@@ -422,7 +382,6 @@ export async function main() {
     // Save Audio (Metadata only)
     app.post("/api/tab/:id/audio/:filename", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const body = await c.req.json();
@@ -444,7 +403,6 @@ export async function main() {
     // Remove Audio
     app.delete("/api/tab/:id/audio/:filename", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const tab = await getTab(id);
             const filename = c.req.param("filename");
@@ -461,7 +419,6 @@ export async function main() {
     // Separate Audio into Stems (bass / drums / guitar)
     app.post("/api/tab/:id/audio/:filename/separate", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const filename = c.req.param("filename");
             checkFilename(filename);
@@ -492,7 +449,6 @@ export async function main() {
     // Mute a stem in an audio file (produce a mix with bass / guitar removed)
     app.post("/api/tab/:id/audio/:filename/mute", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const filename = c.req.param("filename");
             checkFilename(filename);
@@ -532,7 +488,6 @@ export async function main() {
     // Separate Audio Status (used by the UI to poll progress)
     app.get("/api/separate/status", async (c) => {
         try {
-            await checkLogin(c);
             const job = getSeparateJob();
             return c.json({
                 ok: true,
@@ -550,11 +505,7 @@ export async function main() {
     app.get("/api/tab/:id/audio/:filename", async (c) => {
         try {
             const id = c.req.param("id");
-            const tab = await getTab(id);
-            if (!tab.public) {
-                await checkLogin(c);
-            }
-
+            await getTab(id);
             const filename = c.req.param("filename");
             checkFilename(filename);
             const filePath = path.join(tabDir, id, filename);
@@ -636,7 +587,6 @@ export async function main() {
     // Add Youtube (/api/tab/${tabID}/youtube)
     app.post("/api/tab/:id/youtube", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
 
             const body = await c.req.json();
@@ -656,7 +606,6 @@ export async function main() {
     // Save Youtube config (POST /api/tab/${tabID}/youtube/${videoID})
     app.post("/api/tab/:id/youtube/:videoID", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const videoID = c.req.param("videoID");
 
@@ -677,7 +626,6 @@ export async function main() {
     // Remove Youtube (DELETE /api/tab/${tabID}/youtube/${videoID})
     app.delete("/api/tab/:id/youtube/:videoID", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const videoID = c.req.param("videoID");
 
@@ -696,26 +644,6 @@ export async function main() {
     app.get("/api/tab/:id/file", async (c) => {
         try {
             const id = c.req.param("id");
-
-            // Unfortunately AlphaTab does not support cookie auth, we need a short lived temp token to auth via query param
-            const tempToken = c.req.query("tempToken");
-
-            // Check kv for temp token
-            if (tempToken) {
-                const tokenData = await kv.get(["temp_token", tempToken]);
-                if (!tokenData.value) {
-                    throw new Error("Invalid or expired temp token");
-                }
-
-                if (tokenData.value !== id) {
-                    throw new Error("Temp token does not match tab ID");
-                }
-
-                // Delete the token after use
-                await kv.delete(["temp_token", tempToken]);
-            } else {
-                await checkLogin(c);
-            }
 
             const tab = await getTab(id);
             const filePath = getTabFilePath(tab);
@@ -742,35 +670,9 @@ export async function main() {
         }
     });
 
-    // Generate temp token for tab file access
-    app.get("/api/tab/:id/temp-token", async (c) => {
-        try {
-            const id = c.req.param("id");
-
-            const tab = await getTab(id);
-
-            if (!tab.public) {
-                await checkLogin(c);
-            }
-
-            const token = crypto.randomUUID();
-
-            // expireIn 20 seconds
-
-            await kv.set(["temp_token", token], tab.id, { expireIn: 20 * 1000 });
-            return c.json({
-                ok: true,
-                token,
-            });
-        } catch (e) {
-            return generalError(c, e);
-        }
-    });
-
     app.get("/api/settings", async (c) => {
         try {
-            const session = await getCurrentSession(c);
-            const entry = await kv.get(["user_setting", session.user.id]);
+            const entry = await kv.get(["settings"]);
             const setting = entry.value;
             if (!setting) {
                 throw new Error("Settings not found on server");
@@ -786,9 +688,8 @@ export async function main() {
 
     app.post("/api/settings", async (c) => {
         try {
-            const session = await getCurrentSession(c);
             const body = await c.req.json();
-            await kv.set(["user_setting", session.user.id], body);
+            await kv.set(["settings"], body);
             return c.json({ ok: true });
         } catch (e) {
             return generalError(c, e);
@@ -798,7 +699,6 @@ export async function main() {
     // Open folder and Open external (Windows only)
     app.post("/api/tab/:id/open-folder", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const tab = await getTab(id);
 
@@ -820,7 +720,6 @@ export async function main() {
 
     app.post("/api/tab/:id/open-external", async (c) => {
         try {
-            await checkLogin(c);
             const id = c.req.param("id");
             const tab = await getTab(id);
 
@@ -891,7 +790,6 @@ export function closeServer() {
         httpServer.close();
     }
     kv.close();
-    db.close();
     console.log("Server closed");
 }
 

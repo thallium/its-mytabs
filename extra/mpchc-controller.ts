@@ -5,8 +5,6 @@ import "@std/dotenv/load";
 const host = Deno.env.get("MYTABS_HOST") || "localhost";
 const port = Deno.env.get("MYTABS_PORT") ? parseInt(Deno.env.get("MYTABS_PORT")!) : 47777;
 
-const email = Deno.env.get("MYTABS_MPCHC_EMAIL");
-const password = Deno.env.get("MYTABS_MPCHC_PASSWORD");
 const mpchcBaseURL = Deno.env.get("MYTABS_MPCHC_BASE_URL") || "http://localhost:13579";
 const baseURL = `http://${host}:${port}`;
 const checkTime = 50;
@@ -30,8 +28,6 @@ let currentState = {
 const socket = io(baseURL, {
     query: {
         clientType: "controller",
-        email,
-        password,
     },
 });
 

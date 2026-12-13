@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import type { Page } from "./fixtures.ts";
-import { login, TAB_ID, waitForDemoTab } from "./helpers.ts";
+import { TAB_ID, waitForDemoTab } from "./helpers.ts";
 
 const DEMO_TAB_TITLE = "Hare no Hi ni (Bass Only)";
 const BACKING_TRACK_TITLE = "Backing Track Test";
@@ -31,15 +31,14 @@ test.describe("home page columns", () => {
     test("handles a tabs API error without crashing", async ({ page, request }) => {
         test.info().annotations.push({ type: "expect-errors" });
         await waitForDemoTab(request);
-        await login(page);
 
         // Simulate the server returning an error body without a `tabs` array
-        // (e.g. an expired session). The page must not throw on the
+        //. The page must not throw on the
         // computed properties that call tabList.filter().
         await page.route("**/api/tabs", (route) => {
             route.fulfill({
                 contentType: "application/json",
-                body: JSON.stringify({ ok: false, msg: "Not logged in" }),
+                body: JSON.stringify({ ok: false, msg: "Unable to load tabs" }),
             });
         });
 
@@ -50,7 +49,6 @@ test.describe("home page columns", () => {
 
     test("tab list shows all tabs and search filters them", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto("/");
 
         // The tab list column contains every tab
@@ -66,7 +64,6 @@ test.describe("home page columns", () => {
 
     test("empty recent and empty fav -> columns show an empty message", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: DEMO_TAB_TITLE, artist: "Reira Ushio", fav: false, lastAccessAt: null },
             { id: "2", title: BACKING_TRACK_TITLE, artist: "e2e", fav: false, lastAccessAt: null },
@@ -80,7 +77,6 @@ test.describe("home page columns", () => {
 
     test("recent tabs only -> fav column shows an empty message", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: DEMO_TAB_TITLE, artist: "Reira Ushio", fav: false, lastAccessAt: "2026-08-01T00:00:00Z" },
             { id: "2", title: BACKING_TRACK_TITLE, artist: "e2e", fav: false, lastAccessAt: null },
@@ -96,7 +92,6 @@ test.describe("home page columns", () => {
 
     test("fav tabs only -> recent column shows an empty message", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: DEMO_TAB_TITLE, artist: "Reira Ushio", fav: true, lastAccessAt: null },
             { id: "2", title: BACKING_TRACK_TITLE, artist: "e2e", fav: false, lastAccessAt: null },
@@ -112,7 +107,6 @@ test.describe("home page columns", () => {
 
     test("recent and fav both populated -> all three columns shown", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: DEMO_TAB_TITLE, artist: "Reira Ushio", fav: true, lastAccessAt: "2026-08-01T00:00:00Z" },
             { id: "2", title: BACKING_TRACK_TITLE, artist: "e2e", fav: false, lastAccessAt: "2026-08-02T00:00:00Z" },
@@ -130,7 +124,6 @@ test.describe("home page columns", () => {
 
     test("recent tabs are ordered most-recently-opened first", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: "Older", artist: "A", fav: false, lastAccessAt: "2026-08-01T00:00:00Z" },
             { id: "2", title: "Newer", artist: "A", fav: false, lastAccessAt: "2026-08-05T00:00:00Z" },
@@ -143,7 +136,6 @@ test.describe("home page columns", () => {
 
     test("Total Tabs count includes favorited tabs", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await mockTabs(page, [
             { id: "1", title: DEMO_TAB_TITLE, artist: "Reira Ushio", fav: true, lastAccessAt: null },
             { id: "2", title: BACKING_TRACK_TITLE, artist: "e2e", fav: false, lastAccessAt: null },
@@ -157,7 +149,6 @@ test.describe("home page columns", () => {
 
     test("opening a tab adds it to the recent column", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto("/");
 
         // Open the demo tab (records last access), then go back home
@@ -171,7 +162,6 @@ test.describe("home page columns", () => {
 
     test("favoriting a tab adds it to the fav column", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
 
         // Reset state first: make sure the demo tab is not favorited
         await page.request.post(`/api/tab/${TAB_ID}/fav`, { data: { fav: false } });

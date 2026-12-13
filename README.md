@@ -36,6 +36,14 @@ https://its-mytabs.kuma.pet/tab/1?audio=youtube-VuKSlOT__9s&track=2
 - Able to show the score view instead of tab view
 - Able to share tabs with others with a link
 
+## Access and privacy
+
+This build has no sign-in or per-tab privacy controls. By default the server listens on all interfaces. Anyone who can reach it can view, download, edit and delete all tabs, including previously
+private tabs, control playback and overwrite shared server settings. Sharing a link gives access to the whole library. Use a trusted network or restrict access at your firewall or reverse proxy. For
+local use, set `MYTABS_HOST=127.0.0.1` when running directly, or publish the Docker port as `127.0.0.1:47777:47777`.
+
+Existing tab files stay in place. The first launch imports the previous account's saved server settings. Browser preferences stay local until you explicitly load or save shared settings.
+
 ## Installation
 
 Support: x64, ARM64

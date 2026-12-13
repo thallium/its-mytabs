@@ -7,24 +7,6 @@ export const AUDIO_FILENAME2 = "e2e-silence-2.ogg";
 /** Filename that looks like a separated stem; its Separate button must be hidden. */
 export const STEM_EXAMPLE_FILENAME = "e2e-stem-example_guitar.ogg";
 
-/** Admin account created by the e2e server bootstrap via the /register endpoint. */
-export const ADMIN_EMAIL = "e2e@its-mytabs.test";
-export const ADMIN_PASSWORD = "e2e-admin-password";
-
-/**
- * Log in as the e2e admin account through the real login UI.
- */
-export async function login(page: Page): Promise<void> {
-    await page.goto("/login");
-    await page.fill("#floatingInput", ADMIN_EMAIL);
-    await page.fill("#floatingPassword", ADMIN_PASSWORD);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("/");
-    // Wait for the home page fetches to finish so a later goto() does not
-    // abort them (aborted fetches surface as console errors on webkit/firefox).
-    await page.waitForSelector(".home-col-tablist");
-}
-
 /**
  * Wait until the demo tab is ready and the e2e audio file is registered.
  * The server helper adds the audio file after the backend starts, so it may

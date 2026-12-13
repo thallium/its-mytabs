@@ -156,7 +156,6 @@ export async function createTab(tabFileData: Uint8Array, ext: string, title: str
         filename,
         originalFilename,
         createdAt: new Date().toISOString(),
-        public: false,
         fav: false,
     });
 
@@ -221,7 +220,6 @@ export async function getOrCreateTab(id: string): Promise<TabInfo | null> {
         filename: tabFile,
         originalFilename: tabFile,
         createdAt: new Date().toISOString(),
-        public: false,
         fav: false,
     });
 
@@ -323,7 +321,6 @@ async function getNextID(): Promise<number> {
 export async function updateTab(tab: TabInfo, data: UpdateTabInfo) {
     tab.title = data.title;
     tab.artist = data.artist;
-    tab.public = data.public;
     await writeTabInfo(tab);
 }
 

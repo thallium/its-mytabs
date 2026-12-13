@@ -13,17 +13,29 @@ import {
     releaseWakeLock,
     requestWakeLock,
 } from "../app.js";
+import { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Upload, Volume2, X } from "@lucide/vue";
 import { defineComponent } from "vue";
-import { BDropdown, BDropdownDivider, BDropdownItem } from "bootstrap-vue-next";
 import { notify } from "@kyvg/vue3-notification";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-import { isLoggedIn } from "../auth-client.js";
 import { getKeySignature } from "../util.ts";
 import { countIn } from "../count-in.ts";
 import { setupSelection } from "../selection.ts";
 
 const alphaTab = await import("@coderline/alphatab");
-const { ScrollMode, StaveProfile } = alphaTab;
+const { ScrollMode } = alphaTab;
+const notationOptions = {
+    showStandardNotation: "Score",
+    showTablature: "Tab",
+    showSlash: "Slash",
+    showNumbered: "Numbered",
+};
+
+function canTab(staff) {
+    return !staff.isPercussion && staff.stringTuning.tunings.length > 0;
+}
+
+function trackNotation(track) {
+    return Object.keys(notationOptions).filter((key) => track.staves.some((staff) => staff[key] && (key !== "showTablature" || canTab(staff))));
+}
 
 const speedActionBuffer = new ActionBuffer(1000);
 const syncOffsetYoutubeActionBuffer = new ActionBuffer(200);
@@ -46,18 +58,29 @@ export default defineComponent({
 
     youtubePlayer: null,
 
-    components: { FontAwesomeIcon, BDropdownDivider, BDropdownItem, BDropdown },
+    components: { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Upload, Volume2, X },
     emits: ["setFixedHeader"],
     data() {
         return {
-            isLoggedIn: false,
+            demo: window.isDemo,
             title: "",
             artist: "",
             youtube: {},
             tabID: -1,
             tracks: [],
-            showTrackList: false,
+            showTrackList: window.innerWidth >= 800,
+            visibleTracks: [],
+            master: 100,
+            elapsed: 0,
+            duration: 0,
+            tempo: 0,
+            meter: "",
+            barCount: 0,
+            exportBase: baseURL,
             showAudioList: false,
+            showSettings: false,
+            expandedTrack: null,
+            notationOptions,
             tab: {},
             playing: false,
             enableCountIn: false,
@@ -84,10 +107,7 @@ export default defineComponent({
             keepAwakeContext: null,
 
             keyEvents: (e) => {
-                // Do not handle these tagName, because the only input is sync point, it is weird when play space to test the sync point
-                // It will type a space in the input instead of playing the music
-                // element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.isContentEditable
-
+                if (e.target instanceof HTMLInputElement) return;
                 if (e.code === "Space") {
                     e.preventDefault();
                     this.playPause();
@@ -175,14 +195,14 @@ export default defineComponent({
 
             // Save
             if (this.currentAudio.startsWith("youtube-")) {
-                this.api.player.output.handler = this.alphaTabYoutubeHandler;
+                this.attachAudioHandler(this.alphaTabYoutubeHandler);
                 syncOffsetYoutubeActionBuffer.run(() => {
                     if (oldVal !== -1) {
                         this.saveYoutube();
                     }
                 });
             } else {
-                this.api.player.output.handler = this.audioHandler;
+                this.attachAudioHandler(this.audioHandler);
                 syncOffsetAudioActionBuffer.run(() => {
                     if (oldVal !== -1) {
                         this.saveAudio();
@@ -325,7 +345,7 @@ export default defineComponent({
                 this.savedPlaybackRange = { startTick: range.startTick, endTick: range.endTick };
             }
 
-            this.api.player.masterVolume = 1;
+            this.api.player.masterVolume = this.master / 100;
 
             if (this.currentAudio === "synth") {
                 await this.initSynth();
@@ -360,7 +380,6 @@ export default defineComponent({
 
     // Mounted
     async mounted() {
-        this.isLoggedIn = await isLoggedIn();
         this.setting = getSetting();
         this.toolbarHidden = this.setting.toolbarAutoHide;
         this.tabID = this.$route.params.id;
@@ -395,15 +414,9 @@ export default defineComponent({
             // Close open lists when clicking outside
             this._onDocumentClick = (e) => {
                 try {
-                    // Track list
-                    if (this.showTrackList) {
-                        const sel = this.$refs.trackSelector;
-                        const list = this.$refs.trackList;
-                        if (!sel.contains(e.target) && !list.contains(e.target)) {
-                            this.showTrackList = false;
-                        }
+                    if (this.showSettings && !this.$refs.settingsPanel?.contains(e.target) && !this.$refs.settingsButton?.contains(e.target)) {
+                        this.showSettings = false;
                     }
-
                     // Audio list
                     if (this.showAudioList) {
                         const sel = this.$refs.audioSelector;
@@ -449,21 +462,9 @@ export default defineComponent({
                 this.destroyContainer();
             }
 
-            const res = await fetch(baseURL + `/api/tab/${this.tabID}`, {
-                credentials: "include",
-            });
+            const res = await fetch(baseURL + `/api/tab/${this.tabID}`);
 
-            try {
-                await checkFetch(res);
-            } catch (e) {
-                if (e.message === "Not logged in") {
-                    this.$router.push("/login");
-                    return;
-                } else {
-                    throw e;
-                }
-            }
-
+            await checkFetch(res);
             const data = await res.json();
             if (data.tab) {
                 this.tab = data.tab;
@@ -471,10 +472,8 @@ export default defineComponent({
                 this.audioList = data.audioList;
             }
 
-            const tempToken = await this.getTempToken();
-
             // Requested trackID may be invalid, so we need to get the actual trackID used
-            trackID = await this.initContainer(tempToken, trackID);
+            trackID = await this.initContainer(trackID);
 
             this.setConfig("trackID", trackID);
         },
@@ -768,30 +767,11 @@ export default defineComponent({
             this.startPlayback();
         },
 
-        getFileURL(tempToken) {
-            return baseURL + `/api/tab/${this.tabID}/file?tempToken=${tempToken}`;
-        },
-
-        async getTempToken() {
-            const fileURL = baseURL + `/api/tab/${this.tabID}/temp-token`;
-
-            // fetch the file as array buffer
-            const response = await fetch(fileURL, {
-                credentials: "include",
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to get get temp token");
-            }
-            return (await response.json()).token;
-        },
-
         /**
-         * @param tempToken
          * @param trackID
          * @returns {Promise<number>} The actual trackID used
          */
-        initContainer(tempToken, trackID) {
+        initContainer(trackID) {
             return new Promise((resolve, reject) => {
                 if (this.api) {
                     this.destroyContainer();
@@ -802,7 +782,6 @@ export default defineComponent({
                 }
 
                 let displayResources = {
-                    tablatureFont: "bold 14px Arial",
                     barNumberColor: "#6D6D6D",
                 };
 
@@ -830,7 +809,6 @@ export default defineComponent({
                         // Hide tab rhythm when the score staff is visible (Tab + Score)
                         rhythmMode: alphaTab.TabRhythmMode.Automatic,
                         elements: {
-                            effectMarker: false,
                             scoreTitle: false,
                             scoreSubTitle: false,
                             scoreArtist: false,
@@ -842,10 +820,10 @@ export default defineComponent({
                         },
                     },
                     core: {
-                        file: this.getFileURL(tempToken),
+                        file: baseURL + `/api/tab/${this.tabID}/file`,
                         //tracks: [trackID],
                         fontDirectory: "/font/",
-                        engine: "html5",
+                        engine: "svg",
                     },
                     player: {
                         enablePlayer: true,
@@ -857,11 +835,14 @@ export default defineComponent({
                         soundFont: "/soundfont/sonivox.sf2",
                         // Avoid initial scroll jump in scroll mode, which make it unable to see the title
                         scrollMode: ScrollMode.Off,
-                        scrollOffsetY: -50,
+                        scrollElement: this.$refs.viewport,
+                        scrollOffsetY: -35,
                         playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
                     },
                     display: {
-                        staveProfile: this.getStaveProfile(),
+                        // Use staff flags so each track can combine different notation types.
+                        staveProfile: alphaTab.StaveProfile.Default,
+                        effectBandPaddingBottom: 11,
                         resources: displayResources,
                         layoutMode,
                         scale: this.setting.scale,
@@ -869,7 +850,15 @@ export default defineComponent({
                 });
 
                 // Exposing api to window for debugging
-                window.api = this.api;
+                const api = this.api;
+                window.api = api;
+                const updateTime = (event) => {
+                    this.elapsed = event.currentTime;
+                    this.duration = event.endTime;
+                    this.tempo = Math.round(event.modifiedTempo || this.tempo);
+                };
+                this.api.midiLoaded.on(updateTime);
+                this.api.playerPositionChanged.on(updateTime);
 
                 // Custom selection handles + "click keeps the selection" behavior
                 this.selectionController = setupSelection(this.$refs.bassTabContainer, this.api);
@@ -885,6 +874,18 @@ export default defineComponent({
                 // this right after a source switch (while the range is saved),
                 // and on a later tick once the re-initialized player settles.
                 this.api.playerReady.on(() => {
+                    // alphaTab initializes channel levels during the ready event.
+                    // Restore the mixer after its handlers have finished.
+                    queueMicrotask(() => {
+                        if (this.api !== api) return;
+                        this.setMaster(this.master);
+                        if (this.currentAudio === "synth") {
+                            for (const item of this.tracks) {
+                                this.applyTrackVolume(item);
+                                if (this.muteTrackList[item.id]) api.changeTrackMute([api.score.tracks[item.id]], true);
+                            }
+                        }
+                    });
                     this.restorePlaybackRange();
                     if (this.savedPlaybackRange) {
                         setTimeout(() => this.seekToHighlightedRangeStart(), 0);
@@ -928,23 +929,11 @@ export default defineComponent({
                 this.api.scoreLoaded.on(async (score) => {
                     console.log("Score loaded");
 
-                    this.applyColors(score);
-
-                    // alphaTab can put section markers and palm mutes in the same row.
-                    // Beat text has its own row and supports multiple lines.
-                    for (const bar of score.masterBars) {
-                        if (!bar.section) {
-                            continue;
-                        }
-                        const { marker, text } = bar.section;
-                        const label = marker ? `[${marker}] ${text}` : text;
-                        for (const track of score.tracks) {
-                            const beat = track.staves[0]?.bars[bar.index]?.voices[0]?.beats[0];
-                            if (beat && label && beat.text !== label && !beat.text?.startsWith(label + "\n")) {
-                                beat.text = beat.text ? label + "\n" + beat.text : label;
-                            }
-                        }
-                    }
+                    if (this.setting.noteColor !== "none") this.applyColors(score);
+                    const first = score.masterBars[0];
+                    this.tempo = score.tempo;
+                    this.meter = first.timeSignatureNumerator + "/" + first.timeSignatureDenominator;
+                    this.barCount = score.masterBars.length;
 
                     // Track
                     // -1: never picked; auto-select the preferred instrument track
@@ -957,14 +946,10 @@ export default defineComponent({
 
                     this.selectedTrack = trackID;
 
-                    if (this.isDrum()) {
-                        this.api.settings.display.staveProfile = StaveProfile.ScoreTab;
-                    } else {
-                        // This will break drum score
-                        this.overrideHiddenStaves(score);
-                    }
+                    this.applyScoreStyle(score);
 
-                    this.api.renderTracks([this.api.score.tracks[trackID]]);
+                    this.visibleTracks = [trackID];
+                    this.api.renderTracks([score.tracks[trackID]]);
 
                     // Always show tempo automation on the master bar
                     if (api.score.masterBars.length > 0 && api.score.masterBars[0].tempoAutomations.length > 0) {
@@ -1010,7 +995,14 @@ export default defineComponent({
                         if (!name) {
                             name = getInstrumentName(track.playbackInfo.program);
                         }
+                        const staff = track.staves[0];
+                        const strings = staff.stringTuning.tunings;
                         this.tracks.push({
+                            tuning: strings.map((n) => alphaTab.model.Tuning.getTextForTuning(n, false)).join(" "),
+                            capo: staff.capo,
+                            notation: trackNotation(track),
+                            supportsTab: track.staves.some(canTab),
+                            kind: staff.isPercussion ? "drums" : strings.length ? strings.length + "-string" : "standard",
                             id: track.index,
                             volume: 100,
                             name,
@@ -1133,29 +1125,28 @@ export default defineComponent({
             }
         },
 
-        /**
-         * Override hidden staves based on Style settings to fix Guitar Pro hidden tabs.
-         * ⚠️ This will break drum score
-         * - Style "tab": showTablature = true, showStandardNotation = false
-         * - Style "score": showTablature = false, showStandardNotation = true
-         * - Style "score-tab": both = true
-         */
-        overrideHiddenStaves(score) {
+        applyScoreStyle(score) {
+            const style = this.setting.scoreStyle;
+            if (style === "auto") return;
             for (const track of score.tracks) {
                 for (const staff of track.staves) {
-                    // Override visibility flags based on user's Style setting
-                    if (this.setting.scoreStyle === "tab" || this.setting.scoreStyle === "horizontal-tab") {
-                        staff.showTablature = true;
-                        staff.showStandardNotation = false;
-                    } else if (this.setting.scoreStyle === "score") {
-                        staff.showTablature = false;
-                        staff.showStandardNotation = true;
-                    } else if (this.setting.scoreStyle === "score-tab") {
-                        staff.showTablature = true;
-                        staff.showStandardNotation = true;
-                    }
+                    staff.showTablature = style !== "score" && canTab(staff);
+                    staff.showStandardNotation = !staff.showTablature || style === "score-tab";
+                    staff.showSlash = false;
+                    staff.showNumbered = false;
                 }
             }
+        },
+
+        toggleNotation(item, key) {
+            const enabled = item.notation.includes(key);
+            if (enabled && item.notation.length === 1) return;
+            const track = this.api.score.tracks[item.id];
+            for (const staff of track.staves) {
+                staff[key] = !enabled && (key !== "showTablature" || canTab(staff));
+            }
+            item.notation = trackNotation(track);
+            if (this.visibleTracks.includes(item.id)) this.api.render();
         },
 
         async initSocketIO() {
@@ -1302,7 +1293,7 @@ export default defineComponent({
                     }
                 });
                 audioPlayer.addEventListener("volumechange", () => {
-                    this.api.masterVolume = audioPlayer.volume;
+                    if (this.currentAudio.startsWith("audio-")) this.setMaster(Math.round(audioPlayer.volume * 100));
                 });
                 audioPlayer.addEventListener("ratechange", () => {
                     this.api.playbackSpeed = audioPlayer.playbackRate;
@@ -1350,7 +1341,7 @@ export default defineComponent({
             this.api.settings.player.playerMode = alphaTab.PlayerMode.EnabledExternalMedia;
             this.api.updateSettings();
 
-            this.api.player.output.handler = this.audioHandler;
+            this.attachAudioHandler(this.audioHandler);
 
             const path = baseURL + `/api/tab/${this.tabID}/audio/${encodeURIComponent(filename)}`;
 
@@ -1430,7 +1421,7 @@ export default defineComponent({
             this.api.settings.player.playerMode = alphaTab.PlayerMode.EnabledExternalMedia;
             this.api.updateSettings();
 
-            this.api.player.output.handler = this.alphaTabYoutubeHandler;
+            this.attachAudioHandler(this.alphaTabYoutubeHandler);
             this.youtubePlayer.cueVideoById(videoID);
             this.youtubePlayer.setPlaybackRate(this.api.playbackSpeed);
             this.pause();
@@ -1582,18 +1573,6 @@ export default defineComponent({
             clearTimeout(ytWarning);
         },
 
-        getStaveProfile() {
-            if (this.setting.scoreStyle === "tab" || this.setting.scoreStyle === "horizontal-tab") {
-                return StaveProfile.Tab;
-            } else if (this.setting.scoreStyle === "score") {
-                return StaveProfile.Score;
-            } else if (this.setting.scoreStyle === "score-tab") {
-                return StaveProfile.ScoreTab;
-            } else {
-                return StaveProfile.Default;
-            }
-        },
-
         async audioSynth() {
             this.currentAudio = "synth";
             this.closeAllList();
@@ -1618,58 +1597,77 @@ export default defineComponent({
             this.closeAllList();
         },
 
-        /**
-         * Check if the current track is a drum track (program 0).
-         * this.selectedTrack must be set before calling this function.
-         * @returns {boolean}
-         */
-        isDrum() {
-            if (!this.api || !this.api.score || !this.api.score.tracks) {
-                return false;
-            }
-            const track = this.api.score.tracks[this.selectedTrack];
-            return track.playbackInfo.program === 0;
+        changeTrack(trackID) {
+            this.showTracks([trackID]);
+            if (window.innerWidth < 800) this.showTrackList = false;
         },
 
-        /**
-         * Change the displayed track.
-         * @param trackID
-         * @returns {Promise<void>}
-         */
-        async changeTrack(trackID) {
-            const fromDrum = this.isDrum();
-            this.selectedTrack = trackID;
-            const isDrum = this.isDrum();
+        timeLabel(ms) {
+            const seconds = Math.floor((ms || 0) / 1000);
+            return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
+        },
 
-            // If switching from/to drum track, need to re-render the whole score
-            // Due to the bug that Drum is not able to render in Tab View
-            if (fromDrum || isDrum) {
-                await this.load(trackID);
-            } else {
-                this.api.renderTracks([this.api.score.tracks[trackID]]);
-                this.setConfig("trackID", trackID);
+        async shareTab() {
+            try {
+                await navigator.clipboard.writeText(location.origin + location.pathname);
+                notify({ type: "success", title: "Tab link copied" });
+            } catch {
+                window.prompt("Copy tab link", location.origin + location.pathname);
             }
+        },
 
-            // A practice range is tied to the previous instrument's bars, so it
-            // must not carry over to the newly selected track.
+        showTracks(ids) {
+            if (!ids.length) return;
+            this.visibleTracks = ids;
+            this.keySignature = getKeySignature(this.api.score.tracks[ids[0]].staves[0].bars[0]);
+            this.selectedTrack = ids[0];
+            this.setConfig("trackID", ids[0]);
             this.api.playbackRange = null;
             this.api.clearPlaybackRangeHighlight();
+            this.api.renderTracks(ids.map((id) => this.api.score.tracks[id]));
+        },
 
-            this.closeAllList();
+        toggleVisible(id) {
+            const ids = this.visibleTracks.includes(id) ? this.visibleTracks.filter((i) => i !== id) : [...this.visibleTracks, id].sort((a, b) => a - b);
+            this.showTracks(ids);
+        },
+
+        attachAudioHandler(handler) {
+            this.api.player.output.handler = handler;
+            // The player can become ready before the external output is attached.
+            this.setMaster(this.master);
+        },
+
+        setMaster(value) {
+            this.master = value;
+            if (this.api) this.api.masterVolume = this.currentAudio === "none" ? 0 : value / 100;
+        },
+
+        updateNotation() {
+            this.applyScoreStyle(this.api.score);
+            for (const item of this.tracks) {
+                item.notation = trackNotation(this.api.score.tracks[item.id]);
+            }
+            this.api.render();
+        },
+
+        updateDisplay() {
+            this.api.settings.display.scale = this.setting.scale;
+            this.api.updateSettings();
+            this.api.render();
         },
 
         showList(type) {
             if (type === "track") {
                 this.showTrackList = !this.showTrackList;
                 this.showAudioList = false;
-            } else if (type === "audio") {
+            } else {
                 this.showAudioList = !this.showAudioList;
-                this.showTrackList = false;
             }
         },
 
         closeAllList() {
-            this.showTrackList = false;
+            if (window.innerWidth < 800) this.showTrackList = false;
             this.showAudioList = false;
         },
 
@@ -1717,11 +1715,12 @@ export default defineComponent({
 
         toggleVolume(item, volume) {
             item.volume = volume;
-            if (!this.api) {
-                return;
-            }
-            const track = this.api.score.tracks.find(({ index }) => index === item.id);
-            this.api.changeTrackVolume(track, volume / 100);
+            this.applyTrackVolume(item);
+        },
+
+        applyTrackVolume(item) {
+            const track = this.api?.score?.tracks[item.id];
+            if (track && this.currentAudio === "synth") this.api.changeTrackVolume([track], item.volume / 100);
         },
 
         edit() {
@@ -1749,7 +1748,6 @@ export default defineComponent({
             try {
                 res = await fetch(baseURL + `/api/tab/${this.tabID}/youtube/${this.youtube.videoID}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -1771,7 +1769,6 @@ export default defineComponent({
             try {
                 res = await fetch(baseURL + `/api/tab/${this.tabID}/audio/${this.audio.filename}`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -1826,89 +1823,123 @@ export default defineComponent({
 
 <template>
     <div class="main" :class='{ "light": this.setting.scoreColor === "light" }'>
-        <h1>{{ tab.title }}</h1>
-        <h2>{{ tab.artist }}</h2>
-        <div class="key-signature badge bg-secondary" v-if="keySignature && setting.showKeySignature">
-            {{ keySignature }}
-        </div>
-        <div ref="bassTabContainer" v-pre></div>
-
-        <!-- Just add a margin, don't let youtube player overlay the tab -->
-        <div :class='{ "yt-margin": currentAudio.startsWith(`youtube-`) }'></div>
-
-        <div class="toolbar" :class='{ "auto-hide": setting.toolbarAutoHide }'>
-            <div class="scroll">
-                <div class="track-selector selector" ref="trackSelector">
-                    <div class="button" @click='showList("track")'>
-                        <span v-if="tracks.length > 0">{{ tracks[selectedTrack].name }}</span>
-                        <span v-else>Loading...</span>
-                    </div>
+        <header class="tools">
+            <router-link class="file" to="/" title="Tab library">
+                <i></i>
+                <div>
+                    <h1>{{ tab.originalFilename || tab.title }}</h1>
+                    <h2>{{ tab.title }} · {{ tab.artist }}</h2>
                 </div>
+                <ChevronDown />
+            </router-link>
+            <button v-if="!demo" title="Edit" @click="edit"><Code /><span>Editor</span></button>
+            <div class="track-selector" ref="trackSelector">
+                <button class="button" title="Tracks" :class="{ active: showTrackList }" @click="showList('track')"><ListMusic /><span>Tracks</span></button>
+            </div>
+            <div class="audio-selector" ref="audioSelector">
+                <button class="button" title="Audio" :class="{ active: showAudioList }" @click="showList('audio')"><AudioLines /><span>Media sync</span></button>
+            </div>
+            <button ref="settingsButton" :class="{ active: showSettings }" :disabled="!ready" title="Settings" @click="showSettings = !showSettings"><SlidersHorizontal /><span>Settings</span></button>
+            <div class="quick-settings" v-if="showSettings" ref="settingsPanel">
+                <label>Zoom {{ Math.round(setting.scale * 100) }}%
+                    <input type="range" min="0.5" max="2" step="0.1" v-model.number="setting.scale" @change="updateDisplay" />
+                </label>
+                <label v-if="setting.scoreStyle !== 'horizontal-tab'">Notation
+                    <select v-model="setting.scoreStyle" @change="updateNotation">
+                        <option value="score-tab">Score + Tab</option>
+                        <option value="score">Score</option>
+                        <option value="tab">Tab</option>
+                        <option v-if="setting.scoreStyle === 'auto'" value="auto">Automatic</option>
+                    </select>
+                </label>
+                <router-link to="/settings">All settings</router-link>
+            </div>
+            <a class="boxed" href="/new-tab" v-if="!demo" title="Upload"><Upload /></a>
+            <button class="boxed" title="Share" @click="shareTab"><Link2 /><span>Share</span></button>
+            <a class="export" v-if="!demo" :href="exportBase + '/api/tab/' + tabID + '/file'" title="Export original file"><Download /><span>Export</span></a>
+        </header>
 
-                <div class="audio-selector selector" ref="audioSelector">
-                    <div class="button" @click='showList("audio")'>
-                        Audio
-                    </div>
-                </div>
-
-                <button class="btn btn-warning" @click="playFromHighlightedRange()" v-if="playbackRange">
-                    <font-awesome-icon :icon='["fas", "play"]' />
-                    Restart
+        <aside class="track-list" v-if="showTrackList" ref="trackList">
+            <header>
+                <ListMusic /> TRACKS
+                <button @click="visibleTracks.length === tracks.length ? changeTrack(0) : showTracks(tracks.map(t => t.id))" :disabled="!ready">
+                    {{ visibleTracks.length === tracks.length ? "Show first" : "Show all" }}
                 </button>
-
-                <button class="btn btn-primary" @click="playPause" :class="{ active: playing }">
-                    <span v-if="!playing">
-                        <font-awesome-icon :icon='["fas", "play"]' />
-                        Play
-                    </span>
-                    <span v-else>
-                        <font-awesome-icon :icon='["fas", "pause"]' />
-                        Pause
-                    </span>
-                </button>
-                <button class="btn btn-secondary" @click="loop()" :class="{ active: isLooping }">
-                    <font-awesome-icon :icon='["fas", "check"]' v-if="isLooping" />
-                    Loop
-                </button>
-                <button class="btn btn-secondary" @click="countIn()" :class='{ active: enableCountIn }'>
-                    <font-awesome-icon :icon='["fas", "check"]' v-if="enableCountIn" />
-                    Count in
-                </button>
-                <button class="btn btn-secondary" @click="metronome()" :class='{ active: enableMetronome, disabled: currentAudio !== "synth" }'>
-                    <font-awesome-icon :icon='["fas", "check"]' v-if="enableMetronome" />
-                    Metronome
-                </button>
-
-                <div class="select-percentage">
-                    Speed: <input type="number" class="form-control" min="0" max="1000" step="1" v-model="speed" /> (%)
-                </div>
-
-                <div class="btn-edit" v-if="isLoggedIn">
-                    <button class="btn btn-secondary" @click="edit()">
-                        Edit
+                <button title="Close tracks" @click="showTrackList = false"><X /></button>
+            </header>
+            <div class="instruments">
+                <div class="track" v-for="track in tracks" :key="track.id" :class="{ active: visibleTracks.includes(track.id) }">
+                    <button :title="'Toggle ' + track.name" :aria-pressed="visibleTracks.includes(track.id)" @click="toggleVisible(track.id)">
+                        <Eye v-if="visibleTracks.includes(track.id)" />
+                        <EyeOff v-else />
                     </button>
-                </div>
-            </div>
-
-            <div class="track-list list" v-if="showTrackList" ref="trackList">
-                <div class="p-2 text-end list-header">
-                    <font-awesome-icon :icon='["fas", "xmark"]' class="me-2 close" @click="showTrackList = false" />
-                </div>
-
-                <div class="track item" v-for="track in tracks" :key="track.id" :class="{ active: selectedTrack === track.id }">
-                    <div class="name" @click="changeTrack(track.id)">{{ track.name }}</div>
-                    <div class="list-button solo" @click="toggleSolo(track.id)" :class="{ active: soloTrackID === track.id }">Solo</div>
-                    <div class="list-button mute" @click="toggleMute(track.id)" :class="{ active: muteTrackList[track.id] }">Mute</div>
-                    <div class="list-button select-percentage">
-                        <input type="range" min="0" max="100" step="1" :aria-label="track.name + ' volume'" :value="track.volume" @input="toggleVolume(track, $event.target.valueAsNumber)" />
+                    <i></i>
+                    <button class="instrument" @click="changeTrack(track.id)">
+                        <span class="name">{{ track.name }}</span><small>{{ track.kind }}</small>
+                    </button>
+                    <button class="expand" :aria-expanded="expandedTrack === track.id" :title="'Volume and notation for ' + track.name"
+                        @click="expandedTrack = expandedTrack === track.id ? null : track.id">
+                        <ChevronDown />
+                    </button>
+                    <button class="mute" :disabled="currentAudio !== 'synth'" :class="{ active: muteTrackList[track.id] }" title="Mute" @click="toggleMute(track.id)">M</button>
+                    <button class="solo" :disabled="currentAudio !== 'synth'" :class="{ active: soloTrackID === track.id }" title="Solo" @click="toggleSolo(track.id)">S</button>
+                    <label class="track-volume" v-if="expandedTrack === track.id">
+                        <input type="range" min="0" max="100" step="1" :disabled="currentAudio !== 'synth'" :aria-label="track.name + ' volume'" :value="track.volume"
+                            @input="toggleVolume(track, $event.target.valueAsNumber)" />
                         <span>{{ track.volume }}%</span>
+                    </label>
+                    <div v-if="expandedTrack === track.id && currentAudio !== 'synth'" class="mix-hint">
+                        <button @click="audioSynth">Switch to Synth</button> for individual track volume.
+                    </div>
+                    <div v-if="expandedTrack === track.id" class="notation" role="group" aria-label="Notation">
+                        <span>Notation</span>
+                        <div>
+                            <button
+                                v-for="(label, key) in notationOptions"
+                                :key="key"
+                                :aria-pressed="track.notation.includes(key)"
+                                :disabled="(key === 'showTablature' && !track.supportsTab) || (track.notation.length === 1 && track.notation.includes(key))"
+                                @click="toggleNotation(track, key)"
+                            >{{ label }}</button>
+                        </div>
                     </div>
                 </div>
             </div>
-
+            <footer>
+                <span>Tempo</span><b>♩ = {{ tempo }}</b><span>Time</span><b>{{ meter }}</b>
+                <span>Key</span><b>{{ keySignature }}</b><span>Bars</span><b>{{ barCount }}</b>
+                <span>Tuning</span><b :title="tracks[selectedTrack]?.tuning">{{ tracks[selectedTrack]?.tuning || "—" }}</b><span>Capo</span><b>{{ tracks[selectedTrack]?.capo || "—" }}</b>
+            </footer>
+        </aside>
+        <div class="viewport" ref="viewport">
+            <div ref="bassTabContainer" v-pre></div>
+            <div :class='{ "yt-margin": currentAudio.startsWith("youtube-") }'></div>
+        </div>
+        <div class="toolbar" :class="{ 'auto-hide': setting.toolbarAutoHide }">
+            <div class="scroll">
+                <button title="Restart" @click="playFromHighlightedRange()" v-if="playbackRange"><RotateCcw /></button>
+                <button class="transport" @click="playPause" :aria-label="playing ? 'Pause' : 'Play'">
+                    <Pause v-if="playing" fill="currentColor" />
+                    <Play v-else fill="currentColor" />
+                </button>
+                <button :disabled="!ready" title="Stop" @click="playing = false; api.stop()"><Square fill="currentColor" /></button>
+                <time>{{ timeLabel(elapsed) }}</time>
+                <div class="timeline">
+                    <small>♩ = {{ tempo }}</small>
+                    <input :disabled="!ready" aria-label="Seek" type="range" min="0" :max="duration || 1" :value="elapsed" @input="api.timePosition = $event.target.valueAsNumber" />
+                    <div><span v-for="n in Math.min(8, barCount)" :key="n">{{ 1 + Math.floor((n - 1) * barCount / 8) }}</span></div>
+                </div>
+                <time>{{ timeLabel(duration) }}</time>
+                <button title="Loop" @click="loop()" :class="{ active: isLooping }"><Repeat /></button>
+                <button title="Count in" @click="countIn()" :class="{ active: enableCountIn }"><Timer /></button>
+                <button title="Metronome" @click="metronome()" :disabled="currentAudio !== 'synth'" :class="{ active: enableMetronome, disabled: currentAudio !== 'synth' }"><Triangle /></button>
+                <label class="select-percentage"><input type="number" min="0" max="1000" step="1" aria-label="Speed" v-model="speed" />%</label>
+                <label
+                    class="master"><Volume2 /><input type="range" min="0" max="100" :value="master" :disabled="currentAudio === 'none'" aria-label="Master volume" @input="setMaster($event.target.valueAsNumber)" />{{ master }}</label>
+            </div>
             <div class="audio-list list" v-if="showAudioList" ref="audioList">
                 <div class="p-2 text-end list-header">
-                    <font-awesome-icon :icon='["fas", "xmark"]' class="me-2 close" @click="showAudioList = false" />
+                    <button title="Close audio" @click="showAudioList = false"><X /></button>
                 </div>
 
                 <div class="audio item" @click="audioSynth" :class='{ active: currentAudio === "synth" }'>
@@ -1937,7 +1968,7 @@ export default defineComponent({
                     <div class="name">No Audio (Mute)</div>
                 </div>
 
-                <div class="ms-4 me-4 mt-3 mb-3" v-if="isLoggedIn">
+                <div class="ms-4 me-4 mt-3 mb-3" v-if="!demo">
                     <router-link :to="`/tab/${tab.id}/edit/audio`">Add Youtube or Audio File...</router-link>
                 </div>
             </div>
@@ -1945,7 +1976,7 @@ export default defineComponent({
             <!-- USE v-show, because youtube player is not vue  -->
             <div v-show='currentAudio.startsWith("youtube-") || currentAudio.startsWith("audio-")' class="player-container">
                 <!-- Simple sync edit -->
-                <div class="sync-offset ps-3 pe-3 p-2" v-if='syncMethod === "simple" && isLoggedIn && setting.showSyncOffset'>
+                <div class="sync-offset ps-3 pe-3 p-2" v-if='syncMethod === "simple" && !demo &&  setting.showSyncOffset'>
                     Sync Offset: <input type="number" class="form-control" min="-100000" max="100000" step="0.1" v-model="simpleSyncSecond" /> s
                 </div>
 
@@ -1967,84 +1998,7 @@ export default defineComponent({
 $toolbar-height: 60px;
 $youtube-height: 200px;
 
-// Light Score
-
-.main {
-    width: 95%;
-    color: #d6d6d6;
-    margin: 0 auto $toolbar-height auto;
-
-    &.light {
-        background-color: #f1f1f1;
-        padding-top: 30px;
-
-        h1,
-        h2 {
-            color: #333;
-        }
-    }
-}
-
-.yt-margin {
-    width: 1px;
-    height: $youtube-height !important;
-}
-
 .toolbar {
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid #3c3b40;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    z-index: 1000;
-
-    .light & {
-        background-color: rgba(33, 37, 41, 0.8);
-    }
-
-    &.auto-hide {
-        transition: transform 0.3s;
-        transform: translateY(calc(100% - 5px));
-
-        &:hover {
-            transform: translateY(0);
-        }
-    }
-
-    // Allow horizontal scroll
-    .scroll {
-        padding: 8px 15px;
-        display: flex;
-        align-items: center;
-        flex-grow: 4;
-        column-gap: 10px;
-
-        .btn-edit {
-            flex-grow: 1;
-            text-align: right;
-        }
-
-        .button,
-        .btn {
-            height: 44px;
-            white-space: nowrap;
-        }
-
-        .btn-secondary {
-            &.active {
-                //background-color: lighten($primary, 10%);
-            }
-        }
-
-        .close {
-            cursor: pointer;
-            &:hover {
-                color: white;
-            }
-        }
-    }
-
     .player-container {
         position: absolute;
         bottom: 100%;
@@ -2076,174 +2030,5 @@ $youtube-height: 200px;
     }
 }
 
-.youtube {
-    margin-top: 20px;
-}
-
-h1 {
-    text-align: center;
-    font-size: 45px;
-    font-weight: 300;
-    line-height: 45px;
-    word-break: break-word;
-}
-
-h2 {
-    text-align: center;
-    margin-bottom: 0;
-}
-
-$color: #32393e;
-$padding: 20px;
-
-.selector {
-    .button {
-        cursor: pointer;
-        padding: 10px 15px;
-        border-radius: 3px;
-        background-color: $color;
-        user-select: none;
-        transition: background-color 0.2s;
-        white-space: nowrap;
-
-        &:hover {
-            background-color: lighten($color, 10%);
-        }
-    }
-}
-
-.list {
-    position: absolute;
-    background-color: $color;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    backdrop-filter: blur(10px);
-    border-radius: 3px;
-    bottom: $toolbar-height;
-    left: 15px;
-    min-width: 400px;
-    overflow: scroll;
-    max-height: calc(100vh - 90px);
-
-    // TODO: No matter how big it is, the tab cursor (z-index: 1000) is always on top of it for unknown reason.
-    z-index: 1;
-
-    .list-header {
-        position: sticky;
-        top: 0;
-        background-color: $color;
-        border-bottom: 1px solid darken($color, 5%);
-    }
-
-    .item {
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        border-bottom: 1px solid darken($color, 5%);
-
-        &.active {
-            background-color: lighten($color, 8%);
-        }
-
-        .name {
-            flex-grow: 1;
-            font-weight: bold;
-            padding: $padding;
-            height: 100%;
-            border-right: 1px solid darken($color, 5%);
-
-            &:hover {
-                background-color: lighten($color, 2%);
-            }
-        }
-    }
-}
-
-.track-list {
-    .track {
-        .select-percentage {
-            input {
-                width: 120px;
-                cursor: pointer;
-            }
-
-            span {
-                width: 5ch;
-                text-align: right;
-                font-variant-numeric: tabular-nums;
-            }
-        }
-
-        .list-button {
-            background-color: lighten($color, 10%);
-            border-right: 1px solid darken($color, 5%);
-            padding: $padding;
-            height: 100%;
-
-            &:hover {
-                background-color: lighten($primary, 5%);
-            }
-
-            &.active {
-                background-color: lighten($primary, 8%);
-            }
-        }
-    }
-}
-
-.audio-selector {
-    position: relative;
-}
-
-.track-selector {
-    position: relative;
-}
-
-.select-percentage {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    input {
-        min-width: 90px;
-        border: 0;
-    }
-}
-
-.mobile {
-    h1 {
-        font-size: 20px;
-    }
-
-    h2 {
-        font-size: 16px;
-    }
-
-    .list {
-        width: 100%;
-        left: 0;
-    }
-
-    .toolbar {
-        .scroll {
-            overflow-x: scroll;
-        }
-
-        .player-container {
-            .sync-offset {
-                display: none;
-            }
-        }
-    }
-
-    .speed {
-        input {
-            width: 100px;
-        }
-    }
-}
-
-.key-signature {
-    position: absolute;
-    margin-left: 30px;
-}
+@import "../styles/player.scss";
 </style>

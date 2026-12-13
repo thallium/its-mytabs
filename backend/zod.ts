@@ -1,15 +1,7 @@
 import * as z from "zod";
 
-export const SignUpSchema = z.object({
-    email: z.email(),
-    name: z.string().min(1),
-    password: z.string().min(8),
-});
-export type SignUpData = z.infer<typeof SignUpSchema>;
-
 const title = z.string().min(1);
 const artist = z.string().min(0);
-const isPublic = z.boolean();
 const isFav = z.boolean();
 
 export const TabInfoSchema = z.object({
@@ -19,7 +11,6 @@ export const TabInfoSchema = z.object({
     filename: z.string().default("tab.gp"),
     originalFilename: z.string().default("Unknown"),
     createdAt: z.iso.datetime().default(() => new Date().toISOString()),
-    public: isPublic.default(false),
     fav: isFav.default(false),
     // When the tab was last opened (ISO date). Not required so existing
     // config.json files parse fine.
@@ -30,7 +21,6 @@ export type TabInfo = z.infer<typeof TabInfoSchema>;
 export const UpdateTabInfoSchema = z.object({
     title,
     artist,
-    public: isPublic,
 });
 export type UpdateTabInfo = z.infer<typeof UpdateTabInfoSchema>;
 

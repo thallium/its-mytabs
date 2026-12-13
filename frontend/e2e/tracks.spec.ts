@@ -6,7 +6,6 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        await page.click(".track-selector .button");
         await expect(page.locator(".track-list")).toBeVisible();
         await expect(page.locator(".track-list .track")).toHaveCount(4);
 
@@ -14,8 +13,8 @@ test.describe("track controls", () => {
         expect(names.length).toBe(4);
         expect(names.every((n) => n.trim().length > 0)).toBe(true);
 
-        // Close by clicking outside
-        await page.click("h1");
+        // The pinned sidebar stays open until dismissed
+        await page.getByTitle("Close tracks").click();
         await expect(page.locator(".track-list")).toBeHidden();
     });
 
@@ -23,9 +22,7 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        await page.click(".track-selector .button");
         await page.locator(".track-list .track .name").nth(1).click();
-        await page.click(".track-selector .button");
         await expect(page.locator(".track-list .track").nth(0)).not.toHaveClass(/active/);
         await expect(page.locator(".track-list .track").nth(1)).toHaveClass(/active/);
     });
@@ -34,7 +31,6 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        await page.click(".track-selector .button");
         const soloButtons = page.locator(".track-list .track .solo");
         const muteButtons = page.locator(".track-list .track .mute");
 
@@ -57,7 +53,6 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        await page.click(".track-selector .button");
         const muteButtons = page.locator(".track-list .track .mute");
 
         await muteButtons.nth(0).click();
@@ -71,13 +66,13 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        await page.click(".track-selector .button");
-        const volumeInput = page.locator(".track-list .track .select-percentage input").nth(0);
+        await page.locator(".track .expand").first().click();
+        const volumeInput = page.locator(".track-list .track .track-volume input").nth(0);
 
         await expect(volumeInput).toHaveAttribute("type", "range");
         await expect(volumeInput).toHaveValue("100");
         await volumeInput.fill("60");
-        await expect(page.locator(".track-list .select-percentage").first()).toHaveText("60%");
+        await expect(page.locator(".track-list .track-volume").first()).toHaveText("60%");
         await expect(volumeInput).toHaveValue("60");
 
         await volumeInput.press("End");
@@ -93,7 +88,6 @@ test.describe("track controls", () => {
         await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
         await expect(page.locator(".at-selection-handle-start")).toBeVisible();
 
-        await page.click(".track-selector .button");
         await page.locator(".track-list .track .name").nth(1).click();
 
         await expect.poll(() => page.evaluate(() => window.api.playbackRange)).toBeNull();
@@ -106,25 +100,44 @@ test.describe("track controls", () => {
         await waitForDemoTab(request);
         await openTab(page, "synth");
 
-        // Drums have MIDI program 0 and force a full reload on switch
         const drumsIndex = await page.evaluate(
-            () => window.api.score.tracks.findIndex((t) => t.playbackInfo.program === 0),
+            () => window.api.score.tracks.findIndex((t) => t.staves[0].isPercussion),
         );
         expect(drumsIndex).toBeGreaterThan(-1);
+        const drums = page.locator(".track-list .track").nth(drumsIndex);
+        await drums.locator(".name").click();
+        await page.waitForFunction((id) => {
+            const api = window.api;
+            return !!api.boundsLookup?.findBeat(api.score.tracks[id].staves[0].bars[0].voices[0].beats[0]);
+        }, drumsIndex);
+        await drums.locator(".expand").click();
+        await expect(drums.getByRole("button", { name: "Tab", exact: true })).toBeDisabled();
+        await expect(drums.getByRole("button", { name: "Score", exact: true })).toHaveAttribute("aria-pressed", "true");
+    });
 
-        await page.click(".track-selector .button");
-        await page.locator(".track-list .track .name").nth(drumsIndex).click();
-
-        // A fresh api is created after the reload; wait for it to render again
-        await expect
-            .poll(() =>
-                page.evaluate(() => {
-                    const api = window.api;
-                    return api && api.score && api.score.tracks && api.boundsLookup?.isFinished ? api.score.tracks.length : -1;
-                })
-            )
-            .toBe(4);
-        const name = (await page.locator(".track-selector .button").innerText()).trim();
-        expect(name.length).toBeGreaterThan(0);
+    test("notation toggles combine independently for each track", async ({ page, request }) => {
+        await waitForDemoTab(request);
+        await openTab(page, "synth");
+        const tracks = page.locator(".track-list .track");
+        await tracks.first().locator(".expand").click();
+        const notation = page.getByRole("group", { name: "Notation" });
+        const option = (name: string) => notation.getByRole("button", { name, exact: true });
+        await option("Score").click();
+        await expect(option("Tab")).toBeDisabled();
+        await expect(page.locator(".viewport svg text").first()).toBeVisible();
+        await option("Slash").click();
+        await option("Numbered").click();
+        await option("Tab").click();
+        await expect.poll(() => page.evaluate(() => window.api.score.tracks.slice(0, 2).map(({ staves: [s] }) => [s.showStandardNotation, s.showTablature, s.showSlash, s.showNumbered]))).toEqual([[
+            false,
+            false,
+            true,
+            true,
+        ], [true, true, false, false]]);
+        await tracks.nth(1).locator(".name").click();
+        await tracks.first().locator(".name").click();
+        await expect(option("Slash")).toHaveAttribute("aria-pressed", "true");
+        await expect(option("Numbered")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".viewport svg text").first()).toBeVisible();
     });
 });

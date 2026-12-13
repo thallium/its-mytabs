@@ -36,7 +36,7 @@ const {
     updateYoutube,
     removeYoutube,
 } = await import("./tab.ts");
-const { db, kv } = await import("./db.ts");
+const { kv } = await import("./db.ts");
 
 Deno.test("tabExists - non-existent tab", async () => {
     console.log("Running test: tabExists - non-existent tab");
@@ -251,20 +251,17 @@ Deno.test("updateTab", async () => {
     let tab = await getTab(id);
     assertEquals(tab.title, "Update Test");
     assertEquals(tab.artist, "Update Artist");
-    assertEquals(tab.public, false);
 
     // Update tab info
     await updateTab(tab, {
         title: "Updated Title",
         artist: "Updated Artist",
-        public: true,
     });
 
     // Check updated
     tab = await getTab(id);
     assertEquals(tab.title, "Updated Title");
     assertEquals(tab.artist, "Updated Artist");
-    assertEquals(tab.public, true);
 });
 
 Deno.test("updateTabFav", async () => {
@@ -555,9 +552,7 @@ Deno.test("removeYoutube", async () => {
 
 // Clean up
 Deno.test.afterAll(async () => {
-    // close db
     kv.close();
-    db.close();
     await fs.emptyDir(tempDir);
     await Deno.remove(tempDir);
 });

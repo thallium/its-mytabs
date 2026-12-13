@@ -8,7 +8,6 @@ export function connectSocketIO() {
         query: {
             clientType: "tabPlayer",
         },
-        withCredentials: true,
     });
 
     return socket;

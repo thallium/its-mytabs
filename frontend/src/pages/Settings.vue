@@ -26,6 +26,7 @@ export default defineComponent({
                 preferredInstrument: "none",
             },
             isProcessing: false,
+            demo: window.isDemo,
         };
     },
     mounted() {
@@ -43,9 +44,7 @@ export default defineComponent({
 
             try {
                 this.isProcessing = true;
-                const res = await fetch(baseURL + `/api/settings`, {
-                    credentials: "include",
-                });
+                const res = await fetch(baseURL + `/api/settings`);
                 await checkFetch(res);
                 const data = await res.json();
                 const serverSetting = data.setting || {};
@@ -74,7 +73,6 @@ export default defineComponent({
                 const parsedSetting = SettingSchema.parse(this.setting);
                 const res = await fetch(baseURL + `/api/settings`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -251,11 +249,11 @@ export default defineComponent({
         <h2 class="mt-5 mb-4">Others</h2>
 
         <div class="mb-3">
-            <label class="form-label">Load/Save Settings to Server</label>
+            <label class="form-label" v-if="!demo">Shared server settings</label>
 
             <div class="d-flex gap-2">
-                <button class="btn btn-secondary" :disabled="isProcessing" @click.prevent="loadFromServer">Load from Server</button>
-                <button class="btn btn-secondary" :disabled="isProcessing" @click.prevent="saveToServer">Save to Server</button>
+                <button v-if="!demo" class="btn btn-secondary" :disabled="isProcessing" @click.prevent="loadFromServer">Load from Server</button>
+                <button v-if="!demo" class="btn btn-secondary" :disabled="isProcessing" @click.prevent="saveToServer">Save to Server</button>
                 <button class="btn btn-danger" :disabled="isProcessing" @click.prevent="resetToDefault">Reset Local</button>
             </div>
         </div>

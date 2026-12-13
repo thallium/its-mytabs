@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.ts";
-import { AUDIO_FILENAME, login, STEM_EXAMPLE_FILENAME, TAB_ID, waitForDemoTab } from "./helpers.ts";
+import { AUDIO_FILENAME, STEM_EXAMPLE_FILENAME, TAB_ID, waitForDemoTab } from "./helpers.ts";
 
 const SEPARATE_BUTTON = "Separate Bass/Drums/Guitar";
 const MUTE_BASS_BUTTON = "Mute Bass";
@@ -8,7 +8,6 @@ const MUTE_GUITAR_BUTTON = "Mute Guitar";
 test.describe("separate audio into stems", () => {
     test("separate button is hidden for already-separated stem files", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto(`/tab/${TAB_ID}/edit/audio`);
 
         const items = page.locator(".audio-item");
@@ -28,7 +27,6 @@ test.describe("separate audio into stems", () => {
 
     test("mute buttons appear on non-stem audio files", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto(`/tab/${TAB_ID}/edit/audio`);
 
         const item = page.locator(".audio-item").filter({ hasText: AUDIO_FILENAME });
@@ -39,7 +37,6 @@ test.describe("separate audio into stems", () => {
 
     test("runs the full separation flow with progress", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto(`/tab/${TAB_ID}/edit/audio`);
 
         const item = page.locator(".audio-item").filter({ hasText: AUDIO_FILENAME });
@@ -83,7 +80,6 @@ test.describe("separate audio into stems", () => {
 
     test("asks for consent before downloading the AI model", async ({ page, request }) => {
         await waitForDemoTab(request);
-        await login(page);
         await page.goto(`/tab/${TAB_ID}/edit/audio`);
 
         const item = page.locator(".audio-item").filter({ hasText: AUDIO_FILENAME });

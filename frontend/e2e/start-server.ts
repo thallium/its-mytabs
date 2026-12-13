@@ -1,16 +1,13 @@
 // Starts the its-mytabs backend for the Playwright E2E tests.
 // Run from the project root. The frontend must already be built (dist/).
 //
-// The server runs WITHOUT demo mode so the real setup flow is exercised:
-// an admin account is created via the /register endpoint and the specs log
-// in through the UI. Editing APIs (e.g. separating audio) require login.
-
 import * as path from "@std/path";
 import * as fs from "@std/fs";
 import { createOggEncoder } from "wasm-media-encoders";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, AUDIO_FILENAME, AUDIO_FILENAME2, STEM_EXAMPLE_FILENAME } from "./helpers.ts";
+import { AUDIO_FILENAME, AUDIO_FILENAME2, STEM_EXAMPLE_FILENAME } from "./helpers.ts";
 
 Deno.env.set("MYTABS_LAUNCH_BROWSER", "false");
+Deno.env.set("MYTABS_HOST", "127.0.0.1");
 Deno.env.set("MYTABS_PORT", Deno.env.get("MYTABS_E2E_PORT") ?? "47779");
 
 // Fresh data directory for every test run so the demo tab is re-created.
@@ -47,9 +44,6 @@ const { getTab, addAudio, createTab, addYoutube, getConfigJSON, updateConfigJSON
 
 await main();
 
-const port = Deno.env.get("MYTABS_E2E_PORT") ?? "47779";
-const baseURL = `http://127.0.0.1:${port}`;
-
 // The demo tab is created when the database is initialized, wait until it exists.
 let tab = null;
 for (let i = 0; i < 100; i++) {
@@ -61,17 +55,6 @@ for (let i = 0; i < 100; i++) {
 }
 if (!tab) {
     throw new Error("[e2e] Demo tab not found");
-}
-
-// Create the admin account through the real setup endpoint.
-const registerRes = await fetch(`${baseURL}/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "E2E Admin", email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
-});
-console.log("[e2e] register:", registerRes.status);
-if (!registerRes.ok) {
-    throw new Error(`[e2e] Failed to register admin: ${await registerRes.text()}`);
 }
 
 // Generate long "silence" OGG files and add them to the demo tab so the tests
@@ -136,8 +119,6 @@ const advancedSyncMeta = {
     advancedSync: "\\sync 0 0 0\n\\sync 28 0 70000\n\\sync 93 0 272000",
 };
 await updateConfigJSON("1", async (config) => {
-    // Make the fixture tab public so the unauthenticated e2e specs can open it.
-    config.tab.public = true;
     // e2e-silence.ogg uses the advanced sync points (issue #85 repro); the
     // second audio file keeps a clean simple sync for the seek/cursor tests.
     config.audio = config.audio.map((a) => a.filename === AUDIO_FILENAME ? { ...advancedSyncMeta } : a.filename === AUDIO_FILENAME2 ? { ...a, syncMethod: "simple", simpleSync: 0 } : a);
@@ -159,8 +140,7 @@ await addYoutube("1", "M7lc1UVf-VE");
 console.log("[e2e] Added youtube fixture video M7lc1UVf-VE to demo tab");
 
 // Backing-track fixture tab: a GP7 with an embedded OGG backing track.
-// Used to test the "Embedded Backing Track" audio source. Make it public so
-// the unauthenticated e2e tests can open it.
+// Used to test the "Embedded Backing Track" audio source.
 const backingTabId = await createTab(
     await Deno.readFile("./extra/e2e-test.gp"),
     "gp",
@@ -168,7 +148,4 @@ const backingTabId = await createTab(
     "e2e",
     "e2e-test.gp",
 );
-await updateConfigJSON(backingTabId, async (config) => {
-    config.tab.public = true;
-});
 console.log("[e2e] Created backing-track fixture tab", backingTabId);

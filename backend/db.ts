@@ -1,20 +1,11 @@
 import * as fs from "@std/fs";
-import { DatabaseSync } from "node:sqlite";
 import * as path from "@std/path";
-import { dataDir, getSourceDir, isDemoMode, tabDir } from "./util.ts";
+import { dataDir, getSourceDir, tabDir } from "./util.ts";
 import { getNextTabID } from "./tab.ts";
 import { AudioDataSchema, ConfigJSONSchema, TabInfoSchema, YoutubeSchema } from "./zod.ts";
 
-let dbPath = path.join(dataDir, "config.db");
-
-let isInitDatabase = false;
-
-if (!await fs.exists(dbPath)) {
-    isInitDatabase = true;
-    await Deno.copyFile(path.join(getSourceDir(), "./extra/config-template.db"), dbPath);
-}
-
-export const db = new DatabaseSync(dbPath);
+const dbPath = path.join(dataDir, "config.db");
+const isInitDatabase = !await fs.exists(dbPath);
 export const kv = await Deno.openKv(dbPath);
 
 if (isInitDatabase) {
@@ -23,22 +14,6 @@ if (isInitDatabase) {
 
 export function isInitDB() {
     return isInitDatabase;
-}
-
-export function hasUser() {
-    // For demo mode, always return true
-    if (isDemoMode) {
-        return true;
-    }
-
-    const row = db.prepare("SELECT COUNT(*) as count FROM user").get();
-    if (!row) {
-        throw new Error("User table not found");
-    }
-    if (typeof row.count !== "number") {
-        throw new Error("Invalid count value");
-    }
-    return row.count > 0;
 }
 
 export async function addDemoTab() {
@@ -60,7 +35,6 @@ export async function addDemoTab() {
                 filename: "tab.gp",
                 originalFilename: "汐れいら-ハレの日に (Bass Only)-09-18-2025.gp",
                 createdAt: "2025-09-26T07:29:56.450Z",
-                public: isDemoMode,
                 fav: false,
             },
             audio: [],
@@ -82,6 +56,13 @@ export async function addDemoTab() {
 }
 
 export async function migrate() {
+    // Previous releases allowed one account. Keep its server settings on upgrade.
+    if ((await kv.get(["settings"])).value === null) {
+        for await (const entry of kv.list({ prefix: ["user_setting"] }, { limit: 1 })) {
+            await kv.set(["settings"], entry.value);
+        }
+    }
+
     let migratedCount = 0;
     let skippedCount = 0;
     let hasRecord = false;

@@ -32,7 +32,6 @@ export default defineComponent({
             try {
                 const res = await fetch(baseURL + `/api/tab/${this.tab.id}/fav`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },

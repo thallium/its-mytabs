@@ -1,28 +1,16 @@
 <script>
 import { defineComponent } from "vue";
-import { BButton, BButtonGroup, BFormInput, BSpinner } from "bootstrap-vue-next";
-import { authClient, isLoggedIn } from "../auth-client.ts";
-import { notify } from "@kyvg/vue3-notification";
 import Logo from "../components/Logo.vue";
 
 export default defineComponent({
     components: {
-        BButton,
-        BButtonGroup,
-        BFormInput,
-        BSpinner,
         Logo,
     },
     data() {
         return {
-            isLoggedIn: false,
-            ready: false,
+            demo: window.isDemo,
             fixedNavbar: false,
         };
-    },
-    async mounted() {
-        this.isLoggedIn = await isLoggedIn();
-        this.ready = true;
     },
     watch: {
         $route() {
@@ -30,10 +18,6 @@ export default defineComponent({
         },
     },
     methods: {
-        async signOut() {
-            const res = await authClient.signOut();
-            this.$router.push("/login");
-        },
         onSetFixedHeader(val) {
             this.fixedNavbar = val;
         },
@@ -47,17 +31,17 @@ export default defineComponent({
             "fixed-navbar": fixedNavbar,
         }'
     >
-        <div class="my-navbar">
+        <div class="my-navbar" :class="{ compact: $route.name === 'tab' }">
             <Logo />
 
             <div class="toolbar">
-                <div class="left" v-show="ready">
-                    <router-link to="/" v-if="isLoggedIn">
+                <div class="left">
+                    <router-link to="/" v-if="!demo">
                         <font-awesome-icon :icon='["fas", "folder"]' />
                         Tabs
                     </router-link>
 
-                    <router-link to="/new-tab" v-if="isLoggedIn">
+                    <router-link to="/new-tab" v-if="!demo">
                         <font-awesome-icon :icon='["fas", "plus"]' />
                         New Tab
                     </router-link>
@@ -65,18 +49,6 @@ export default defineComponent({
                     <router-link to="/settings">
                         <font-awesome-icon :icon='["fas", "gear"]' />
                         Settings
-                    </router-link>
-                </div>
-
-                <div class="right" v-show="ready">
-                    <a href="#" @click.prevent="signOut()" v-if="isLoggedIn">
-                        <font-awesome-icon :icon='["fas", "arrow-right-from-bracket"]' />
-                        Log out
-                    </a>
-
-                    <router-link to="/login" v-else>
-                        <font-awesome-icon :icon='["fas", "arrow-right-to-bracket"]' />
-                        Log in
                     </router-link>
                 </div>
             </div>
@@ -180,6 +152,48 @@ $navHeight: 100px;
 
     .fixed-navbar {
         padding-top: $navHeightMobile + 20px;
+    }
+}
+
+.my-navbar.compact {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 56px;
+    margin: 0;
+    padding: 0 20px;
+    background: white;
+    border-bottom: 1px solid #dfe3ea;
+    font-size: 13px;
+    .navbar-brand {
+        width: 40px;
+        height: 40px;
+    }
+    .toolbar {
+        padding: 0 0 0 24px;
+        gap: 14px;
+        > div {
+            gap: 20px;
+        }
+        > div > a {
+            color: #30394a;
+            flex-direction: row;
+            gap: 6px;
+        }
+        svg {
+            font-size: 13px;
+        }
+    }
+    @media (max-width: 560px) {
+        padding: 0 8px;
+        .toolbar {
+            padding-left: 10px;
+            > div {
+                gap: 12px;
+            }
+            svg {
+                display: none;
+            }
+        }
     }
 }
 </style>
