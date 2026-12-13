@@ -830,6 +830,7 @@ export default defineComponent({
                         // Hide tab rhythm when the score staff is visible (Tab + Score)
                         rhythmMode: alphaTab.TabRhythmMode.Automatic,
                         elements: {
+                            effectMarker: false,
                             scoreTitle: false,
                             scoreSubTitle: false,
                             scoreArtist: false,
@@ -928,6 +929,22 @@ export default defineComponent({
                     console.log("Score loaded");
 
                     this.applyColors(score);
+
+                    // alphaTab can put section markers and palm mutes in the same row.
+                    // Beat text has its own row and supports multiple lines.
+                    for (const bar of score.masterBars) {
+                        if (!bar.section) {
+                            continue;
+                        }
+                        const { marker, text } = bar.section;
+                        const label = marker ? `[${marker}] ${text}` : text;
+                        for (const track of score.tracks) {
+                            const beat = track.staves[0]?.bars[bar.index]?.voices[0]?.beats[0];
+                            if (beat && label && beat.text !== label && !beat.text?.startsWith(label + "\n")) {
+                                beat.text = beat.text ? label + "\n" + beat.text : label;
+                            }
+                        }
+                    }
 
                     // Track
                     // -1: never picked; auto-select the preferred instrument track
