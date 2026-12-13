@@ -79,6 +79,10 @@ test.describe("track controls", () => {
         await volumeInput.fill("60");
         await expect(page.locator(".track-list .select-percentage").first()).toHaveText("60%");
         await expect(volumeInput).toHaveValue("60");
+
+        await volumeInput.press("End");
+        await volumeInput.press("ArrowRight");
+        await expect(volumeInput).toHaveValue("100");
     });
 
     test("switching track clears the highlighted range", async ({ page, request }) => {

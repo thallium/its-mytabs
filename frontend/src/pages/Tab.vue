@@ -1883,7 +1883,7 @@ export default defineComponent({
                     <div class="list-button solo" @click="toggleSolo(track.id)" :class="{ active: soloTrackID === track.id }">Solo</div>
                     <div class="list-button mute" @click="toggleMute(track.id)" :class="{ active: muteTrackList[track.id] }">Mute</div>
                     <div class="list-button select-percentage">
-                        <input type="range" min="0" max="1000" step="1" :aria-label="track.name + ' volume'" :value="track.volume" @input="toggleVolume(track, $event.target.valueAsNumber)" />
+                        <input type="range" min="0" max="100" step="1" :aria-label="track.name + ' volume'" :value="track.volume" @input="toggleVolume(track, $event.target.valueAsNumber)" />
                         <span>{{ track.volume }}%</span>
                     </div>
                 </div>
