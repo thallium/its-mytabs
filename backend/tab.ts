@@ -132,8 +132,8 @@ export async function getAllTabs(): Promise<TabInfo[]> {
         }
     }
 
-    // Sort by createdAt (newest first)
-    tabs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    // Sequential IDs break ties for tabs created in the same millisecond.
+    tabs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() || Number(b.id) - Number(a.id));
 
     return tabs;
 }
@@ -261,9 +261,9 @@ export async function fixMissingTab(config: ConfigJSON): Promise<ConfigJSON> {
 
 // Replace Tab
 export async function replaceTab(tab: TabInfo, tabFileData: Uint8Array, ext: string, originalFilename: string) {
-    // Rename old file to filename.ext.timestamp
+    // Keep backups distinct when multiple replacements share a timestamp.
     const oldFilePath = getTabFilePath(tab);
-    const renamedOldFilePath = oldFilePath + "." + Date.now().toString();
+    const renamedOldFilePath = `${oldFilePath}.${Date.now()}-${crypto.randomUUID()}`;
     await Deno.rename(oldFilePath, renamedOldFilePath);
 
     // Write new file

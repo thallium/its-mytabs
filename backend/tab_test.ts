@@ -24,6 +24,7 @@ const {
     updateConfigJSON,
     getConfigJSONPath,
     getAllTabs,
+    writeTabInfo,
     replaceTab,
     updateTab,
     updateTabFav,
@@ -156,7 +157,11 @@ Deno.test("getAllTabs", async () => {
     const tabData3 = new Uint8Array([22, 23, 24]);
     const id3 = await createTab(tabData3, "gp", "Tab 3", "Artist 3", "tab3.gp");
 
-    // Get all tabs
+    // Exercise the ID tie-breaker independently of filesystem speed.
+    const first = await getTab(id1);
+    const second = await getTab(id2);
+    await writeTabInfo({ ...second, createdAt: first.createdAt });
+
     const tabs = await getAllTabs();
 
     // Other test files may share the data dir, so only assert on our own tabs
@@ -166,6 +171,18 @@ Deno.test("getAllTabs", async () => {
 });
 
 Deno.test("replaceTab", async () => {
+    // Force both replacements to share a timestamp, even on slow filesystems.
+    const now = Date.now;
+    const timestamp = now();
+    Date.now = () => timestamp;
+    try {
+        await checkTabReplacements();
+    } finally {
+        Date.now = now;
+    }
+});
+
+async function checkTabReplacements() {
     const originalData = new Uint8Array([1, 2, 3]);
     const id = await createTab(originalData, "gp", "Replace Test", "Replace Artist", "replace.gp");
 
@@ -225,7 +242,7 @@ Deno.test("replaceTab", async () => {
     tab = await getTab(id);
     assertEquals(tab.filename, "tab.gpx");
     assertEquals(tab.originalFilename, "another.gpx");
-});
+}
 
 Deno.test("updateTab", async () => {
     const tabData = new Uint8Array([25, 26, 27]);
