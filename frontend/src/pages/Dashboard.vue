@@ -9,29 +9,14 @@ export default defineComponent({
     data() {
         return {
             demo: window.isDemo,
-            fixedNavbar: false,
         };
-    },
-    watch: {
-        $route() {
-            this.fixedNavbar = false;
-        },
-    },
-    methods: {
-        onSetFixedHeader(val) {
-            this.fixedNavbar = val;
-        },
     },
 });
 </script>
 
 <template>
-    <div
-        :class='{
-            "fixed-navbar": fixedNavbar,
-        }'
-    >
-        <div class="my-navbar" :class="{ compact: $route.name === 'tab' }">
+    <div>
+        <div v-if="$route.name !== 'tab'" class="my-navbar">
             <Logo />
 
             <div class="toolbar">
@@ -54,9 +39,7 @@ export default defineComponent({
             </div>
         </div>
 
-        <router-view v-slot="{ Component }">
-            <component :is="Component" @setFixedHeader="onSetFixedHeader" />
-        </router-view>
+        <router-view />
     </div>
 </template>
 
@@ -64,19 +47,6 @@ export default defineComponent({
 @import "../styles/vars.scss";
 
 $navHeight: 100px;
-
-.fixed-navbar {
-    .my-navbar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 1000;
-        width: 100vw;
-        margin-bottom: 0;
-        background-color: #212529;
-    }
-}
 
 .my-navbar {
     height: $navHeight;
@@ -125,10 +95,6 @@ $navHeight: 100px;
     }
 }
 
-.fixed-navbar {
-    padding-top: $navHeight + 20px;
-}
-
 .mobile {
     $navHeightMobile: 75px;
 
@@ -146,52 +112,6 @@ $navHeight: 100px;
 
             & > div {
                 column-gap: 10px;
-            }
-        }
-    }
-
-    .fixed-navbar {
-        padding-top: $navHeightMobile + 20px;
-    }
-}
-
-.my-navbar.compact {
-    position: fixed;
-    inset: 0 0 auto;
-    height: 56px;
-    margin: 0;
-    padding: 0 20px;
-    background: white;
-    border-bottom: 1px solid #dfe3ea;
-    font-size: 13px;
-    .navbar-brand {
-        width: 40px;
-        height: 40px;
-    }
-    .toolbar {
-        padding: 0 0 0 24px;
-        gap: 14px;
-        > div {
-            gap: 20px;
-        }
-        > div > a {
-            color: #30394a;
-            flex-direction: row;
-            gap: 6px;
-        }
-        svg {
-            font-size: 13px;
-        }
-    }
-    @media (max-width: 560px) {
-        padding: 0 8px;
-        .toolbar {
-            padding-left: 10px;
-            > div {
-                gap: 12px;
-            }
-            svg {
-                display: none;
             }
         }
     }

@@ -13,7 +13,7 @@ import {
     releaseWakeLock,
     requestWakeLock,
 } from "../app.js";
-import { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Upload, Volume2, X } from "@lucide/vue";
+import { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Plus, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Volume2, X } from "@lucide/vue";
 import { defineComponent } from "vue";
 import { notify } from "@kyvg/vue3-notification";
 import { getKeySignature } from "../util.ts";
@@ -58,8 +58,7 @@ export default defineComponent({
 
     youtubePlayer: null,
 
-    components: { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Upload, Volume2, X },
-    emits: ["setFixedHeader"],
+    components: { AudioLines, ChevronDown, Code, Download, Eye, EyeOff, Link2, ListMusic, Pause, Play, Plus, Repeat, RotateCcw, SlidersHorizontal, Square, Timer, Triangle, Volume2, X },
     data() {
         return {
             demo: window.isDemo,
@@ -799,7 +798,6 @@ export default defineComponent({
 
                 if (this.setting.scoreStyle === "horizontal-tab") {
                     layoutMode = alphaTab.LayoutMode.Horizontal;
-                    this.$emit("setFixedHeader", true);
                 }
 
                 this.api = new alphaTab.AlphaTabApi(this.$refs.bassTabContainer, {
@@ -1792,14 +1790,16 @@ export default defineComponent({
 <template>
     <div class="main" :class='{ "light": this.setting.scoreColor === "light" }'>
         <header class="tools">
-            <router-link class="file" to="/" title="Tab library">
+            <router-link v-if="!demo" class="library" to="/" title="Tabs" aria-label="Tabs">
+                <img src="/icon.svg" alt="" />
+            </router-link>
+            <div class="file" :title="tab.originalFilename || tab.title">
                 <i></i>
                 <div>
                     <h1>{{ tab.originalFilename || tab.title }}</h1>
                     <h2>{{ tab.title }} · {{ tab.artist }}</h2>
                 </div>
-                <ChevronDown />
-            </router-link>
+            </div>
             <button v-if="!demo" title="Edit" @click="edit"><Code /><span>Editor</span></button>
             <div class="track-selector" ref="trackSelector">
                 <button class="button" title="Tracks" :class="{ active: showTrackList }" @click="showList('track')"><ListMusic /><span>Tracks</span></button>
@@ -1822,7 +1822,7 @@ export default defineComponent({
                 </label>
                 <router-link to="/settings">All settings</router-link>
             </div>
-            <a class="boxed" href="/new-tab" v-if="!demo" title="Upload"><Upload /></a>
+            <router-link v-if="!demo" class="boxed new-tab" to="/new-tab" title="New Tab" aria-label="New Tab"><Plus /><span>New Tab</span></router-link>
             <button class="boxed" title="Share" @click="shareTab"><Link2 /><span>Share</span></button>
             <a class="export" v-if="!demo" :href="exportBase + '/api/tab/' + tabID + '/file'" title="Export original file"><Download /><span>Export</span></a>
         </header>

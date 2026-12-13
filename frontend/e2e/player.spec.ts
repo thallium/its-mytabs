@@ -36,6 +36,33 @@ test("mobile tracks drawer can be opened and closed", async ({ page, request }) 
     await expect(page.getByLabel("Master volume")).toBeInViewport();
     await page.getByTitle("Tracks", { exact: true }).click();
     await expect(page.locator(".track-list")).toBeVisible();
+    const drawer = await page.locator(".track-list").boundingBox();
+    expect(drawer!.y).toBe((await page.locator(".viewport").boundingBox())!.y);
+    await expect(page.locator(".track-list .track").first().locator(".expand")).toBeInViewport();
     await page.getByTitle("Close tracks").click();
     await expect(page.locator(".track-list")).toBeHidden();
+});
+
+test("player navigation fits in one toolbar on desktop and mobile", async ({ page, request }) => {
+    await waitForDemoTab(request);
+    await openTab(page, "synth");
+    const tools = page.locator(".tools");
+    await expect(page.locator(".my-navbar")).toHaveCount(0);
+    await expect(tools.getByRole("link", { name: "Tabs", exact: true })).toHaveAttribute("href", "/");
+    await expect(tools.getByRole("link", { name: "New Tab" })).toHaveAttribute("href", "/new-tab");
+    await expect(tools.locator(".library")).toHaveText("");
+    await expect.poll(() => tools.locator(".library img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    for (const width of [1280, 390, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        const add = (await tools.locator(".new-tab").boundingBox())!;
+        expect(add.x).toBeGreaterThan((await tools.getByTitle("Settings").boundingBox())!.x);
+        expect(add.x).toBeLessThan((await tools.getByTitle("Share").boundingBox())!.x);
+        await expect(tools.locator(".export")).toBeInViewport({ ratio: 1 });
+        await expect(tools.locator(".library")).toBeInViewport({ ratio: 1 });
+        expect((await page.locator(".viewport").boundingBox())!.y).toBeLessThan(80);
+    }
+    await tools.getByTitle("Settings").click();
+    await expect(tools.getByText("All settings")).toHaveAttribute("href", "/settings");
+    await tools.getByTitle("Tabs", { exact: true }).click();
+    await expect(page.locator(".my-navbar")).toBeVisible();
 });
