@@ -1,220 +1,129 @@
-<div align="center" width="100%">
-    <img src="./frontend/public/icon.svg" width="128" alt="It's MyTabs" />
+<div align="center">
+    <img src="./frontend/public/icon.svg" width="88" alt="It's MyTabs" />
 </div>
 
 # It's MyTabs
 
-<a target="_blank" href="https://github.com/louislam/its-mytabs"><img src="https://img.shields.io/github/stars/louislam/its-mytabs?style=flat" /></a>
-<a target="_blank" href="https://hub.docker.com/r/louislam/its-mytabs"><img src="https://img.shields.io/docker/pulls/louislam/its-mytabs" /></a>
-<a target="_blank" href="https://hub.docker.com/r/louislam/its-mytabs"><img src="https://img.shields.io/docker/v/louislam/its-mytabs/latest?label=docker%20image%20ver." /></a>
-<a target="_blank" href="https://github.com/louislam/its-mytabs"><img src="https://img.shields.io/github/last-commit/louislam/its-mytabs" /></a>
+It's MyTabs is a self-hosted guitar and bass tab library and practice player. Open a score in your browser, choose the parts you want to hear, and loop a passage at your own pace. This fork of
+[Louis Lam's It's MyTabs](https://github.com/louislam/its-mytabs) uses [alphaTab](https://github.com/CoderLine/alphaTab) for notation and playback.
 
-Open source, web based, self hostable guitar/bass tab viewer and player, similar to Songsterr.
+![Player showing the track mixer, notation options and score](docs/player.png)
 
-<img width="600" alt="image" src="https://github.com/user-attachments/assets/d7859f4a-8ae0-41e2-bdeb-93b900cc0220" />
-<img width="200"  alt="image" src="https://github.com/user-attachments/assets/c980d516-8f6d-4cca-8a59-4a1a4cc75b1b" />
+## Before you run it
 
-## Live Demo
+> [!WARNING]
+> This fork has **no sign-in or private tabs**. Anyone who can reach the server can read, download, change and delete every tab, including previously private tabs. They can also control playback and
+> change shared settings. Sharing a link does not limit access to one tab. Keep the server on a trusted network or put it behind an authenticated reverse proxy.
 
-https://its-mytabs.kuma.pet/tab/1?audio=youtube-VuKSlOT__9s&track=2
+The examples below restrict access to the host computer. Open [localhost:47777](http://localhost:47777) after startup.
 
-## Features
+## Run with Docker Compose
 
-- Free and open source (MIT License)
-- Supports guitar tabs and bass tabs
-- Sync your tabs with audio files (.mp3, .ogg) or Youtube videos
-- MIDI Synth - able to mute tracks and solo tracks
-- Supports .gp, .gpx, .gp3, .gp4, .gp5, .musicxml, .capx formats
-- Simple UI/UX
-- Mobile friendly
-- Offer different cursor modes:
-  - No cursor (just auto scroll the tab) - You can use it to learn to coop with drums, not just following the cursor
-  - Highlight the current bar
-  - Follow cursor
-- Notes coloring
-- Dark/Light tab colors
-- Able to show the score view instead of tab view
-- Able to share tabs with others with a link
-
-## Access and privacy
-
-This build has no sign-in or per-tab privacy controls. By default the server listens on all interfaces. Anyone who can reach it can view, download, edit and delete all tabs, including previously
-private tabs, control playback and overwrite shared server settings. Sharing a link gives access to the whole library. Use a trusted network or restrict access at your firewall or reverse proxy. For
-local use, set `MYTABS_HOST=127.0.0.1` when running directly, or publish the Docker port as `127.0.0.1:47777:47777`.
-
-Existing tab files stay in place. The first launch imports the previous account's saved server settings. Browser preferences stay local until you explicitly load or save shared settings.
-
-## Installation
-
-Support: x64, ARM64
-
-Tip: Youtube videos may not work on a private ip address (e.g. 192.168.x.x), use `localhost` or a public ip/domain instead.
-
-### Windows (exe)
-
-Download the latest release (its-mytabs-v1.x.x-windows.zip) from [Releases](https://github.com/louislam/its-mytabs/releases/latest) page, unzip it, and run `its-mytabs.exe`.
-
-### Docker Compose
-
-Download the [compose.yaml]() file and put it in an empty folder.
+Save this as `compose.yaml` in an empty directory. The [repository's Compose file](compose.yaml) still points to the upstream Docker Hub image. Use the image below for this fork.
 
 ```yaml
 services:
     app:
-        image: louislam/its-mytabs:1
+        image: ghcr.io/thallium/its-mytabs:master
         ports:
-            # Host Port:Container Port
-            - "47777:47777"
+            - "127.0.0.1:47777:47777"
         volumes:
-            # Host Path:Container Path
             - ./data:/app/data
         restart: unless-stopped
 ```
 
-```bash
-docker compose up  # Run in foreground
-# or
-docker compose up -d  # Run in background
+```sh
+docker compose up -d
 ```
 
-Go to `http://localhost:47777` to access the web UI.
+To update, run `docker compose pull` followed by `docker compose up -d`. Back up the entire `data` directory before upgrading. It contains the library, audio files and server settings.
 
-### Docker
+The [image workflow](.github/workflows/publish-image.yml) runs on pushes to `master` and builds for Linux AMD64 and ARM64. Use `master` for the latest successful build or `sha-<full-commit-sha>` to
+pin a specific build. To allow other devices on a trusted network, change the port mapping to `"47777:47777"`.
 
-```bash
-docker run -d --name its-mytabs -p 47777:47777 -v its-mytabs:/app/data --restart unless-stopped louislam/its-mytabs:1
-```
+## Run from source
 
-Go to `http://localhost:47777` to access the web UI.
+Install Git and [Deno 2](https://deno.com/), then run the following from a terminal.
 
-### Deno (Non Docker) (Linux/Windows/MacOS)
-
-Requirements:
-
-- [Deno](https://deno.land/) 2.4.4 or above
-- Git
-
-```bash
-git clone https://github.com/louislam/its-mytabs.git
+```sh
+git clone https://github.com/thallium/its-mytabs.git
 cd its-mytabs
-
-# Check out the latest version from Release page
-git checkout 1.X.X --force
 deno task setup
-deno task start
 ```
 
-Go to `http://localhost:47777` to access the web UI.
-
-## Screenshots
-
-<img width="300"  alt="image" src="https://github.com/user-attachments/assets/266c6c5a-ae86-4b88-8305-3ae120cf4dd8" />
-
-<img width="300"  alt="image" src="https://github.com/user-attachments/assets/a57293a4-5399-4a76-a14d-da026d0c4a7a" />
-
-<img width="300" alt="image" src="https://github.com/user-attachments/assets/972aa28a-1235-465a-be47-ed2bc9bb3035" />
-
-<img width="300" alt="image" src="https://github.com/user-attachments/assets/a617af33-ba33-4022-b9d2-6fe96e11e85d" />
-
-## Environment Variables
-
-You can create a `.env` file to use these env vars.
+Create a `.env` file in the repository root with the following line, then run `deno task start`.
 
 ```ini
-# (string) Server Host (Default: not set, bind to all interfaces)
-MYTABS_HOST=
-
-# (string) Server Port (Default: 47777)
-MYTABS_PORT=47777
-
-# (boolean) Whether to launch the browser when starting the app (Desktop only) (Default: true)
-MYTABS_LAUNCH_BROWSER=true
+MYTABS_HOST=127.0.0.1
 ```
 
-## Keyboard Shortcuts
+After pulling changes, rerun `deno task setup` to rebuild the frontend before restarting the server.
 
-Tab Player Keyboard Shortcuts:
+| Variable                | Default        | Purpose                                               |
+| ----------------------- | -------------- | ----------------------------------------------------- |
+| `MYTABS_HOST`           | All interfaces | Address the server listens on when running directly   |
+| `MYTABS_PORT`           | `47777`        | HTTP port                                             |
+| `MYTABS_LAUNCH_BROWSER` | `true`         | Set to `false` to skip opening the browser on startup |
+| `DATA_DIR`              | `./data`       | Location of the library and server settings           |
 
-| Key         | Description                                            | Since Version |
-| ----------- | ------------------------------------------------------ | ------------- |
-| Space       | Toggle Play / Pause                                    | Initial       |
-| Arrow Left  | Move cursor to the previous bar                        | 1.5.0         |
-| Arrow Right | Move cursor to the next bar                            | 1.5.0         |
-| Arrow Up    | Restart - Play from the start of the highlighted range | 1.5.0         |
-| S           | Play from the first bar containing notes (-2 offset)   | 1.5.0         |
+## Library
 
-## Motivation
+![Library with search, recent tabs and favorites](docs/library.png)
 
-A few months ago, I saw a music game called Rocksmith 2014 Remastered on sale on Steam. I bought it, grabbed my brother's abandoned bass, and started playing.
+- Choose **New Tab** to upload up to 10 files at once or create an empty guitar or bass tab. Supported extensions are `.gp`, `.gpx`, `.gp3`, `.gp4`, `.gp5`, `.musicxml` and `.capx`.
+- Search by title or artist, star favorites, or open a recently played tab. Enable **Group tabs by Artist** in Settings to organize the list.
+- Use the pencil button to edit a title or artist, replace the tab file, or attach audio. Use **Export** in the player to download the original file.
+- Click the guitar-pick logo to return to the library. **Share** copies a link to the tab. It does not include your cursor position.
 
-I had 100+ hours in the game, and I loved it. However, I started to realize that I was just following the screen and hitting notes, I cannot actually do anything outside the game. So I decided to
-actually learn to play bass, learn how to read the tab.
+## Practice and playback
 
-So I found many tools online such as `MuseScore`, `Soundslice`. Eventually, I subscribed to `Songsterr`, I absolutely love it, especial for its UI/UX. However, it is not perfect, many songs don't sync
-with youtube/audio source correctly, the cursor is confusing due to out-fo-sync issues. There is no manual sync feature. I have also looked into other tools like Soundslice, Guitar Pro 8, which offer
-sync tools, but they are hard to use. Since most of my favourite songs follow the bpm perfectly, I just want something that able to sync the first bar, and good to go.
+- **Tracks and notation** — Show one or more tracks. Expand a track to combine Score, Tab, Slash and Numbered notation. Tablature requires a compatible instrument.
+- **Mixer** — With the synthesizer selected, adjust each track from 0 to 100%, mute parts or solo several tracks together. The master slider controls overall volume.
+- **Practice a passage** — Drag across the score to select a range, adjust its handles and enable looping. Change playback speed, add a count-in or turn on the metronome.
+- **Resume** — Reopening a tab in the same browser restores its saved cursor position and scrolls to the beat. Playback stays paused. Press Stop to return to the beginning.
+- **Appearance** — Choose light or dark under **Settings → App and score color**. The theme applies to the library, player, upload and edit screens. Settings also control scrolling, cursor style, note
+  colors, display scale and preferred instrument.
 
-Plus, I am not a fan of subscription models.
+### Play along with a recording
 
-After searching, I could not find any open source projects that is similar to `Songsterr`, so I decided to make one for myself to learn bass.
+Click the pencil in the library and open **Youtube & Audio files** to attach an MP3, OGG, FLAC or YouTube video. Use Simple Sync to align the first bar or Advanced Sync for multiple sync points.
+Scores with an embedded backing track can also use it for playback. If YouTube refuses to play on a private IP address, try `localhost` on the server computer.
 
-Don't forget to ⭐ this repo if you like it!
+The synth mixer controls individual MIDI parts. To practice over a recording with an instrument removed, use the audio editor's separation or mute controls. The first separation may need to download
+the Demucs model and ONNX Runtime to the server.
 
-## Side Notes
+### Keyboard shortcuts
 
-The demo tab Hare no Hi ni (ハレの日に) by Reira Ushio (汐れいら), which is the ending song from the anime "The Fragrant Flower Blooms with Dignity" (薫る花は凛と咲く).
+| Key   | Action                                                                                |
+| ----- | ------------------------------------------------------------------------------------- |
+| Space | Play or pause                                                                         |
+| ← / → | Move to the previous or next bar                                                      |
+| ↑     | Restart the selected range, or use the same start point as S when nothing is selected |
+| S     | Start up to two bars before the first bar containing notes on the selected track      |
 
-Beautiful song, and I love the bass line.
+### Local and shared settings
 
-It was AI generated on Songsterr, and the bass tab was inaccurate, so I fixed it by my ear.
-
-Since I am a beginner, I re-arranged some parts (fewer slide) to make it easier to play. Hope you enjoy it too.
-
-Reddit post: https://www.reddit.com/r/selfhosted/comments/1nuisjc/i_built_a_selfhosted_guitarbass_tab_player
-
-## Free Resources
-
-- [Ultimate Guitar](https://www.ultimate-guitar.com/) - Some free tabs in *.gp format
-
-- [911Tabs](https://www.911tabs.com/) - Search engine for tabs
-- [MuseScore (Free Download filtered)](https://musescore.com/sheetmusic?instrument=72%2C73&recording_type=free-download) - Some free tabs in MusicXML format
-- [GProTab](https://gprotab.net/) - Free Guitar Pro tabs in *.gp format
-
-## Special Thanks
-
-- [AlphaTab](https://github.com/CoderLine/alphaTab) by [Daniel Kuschny](https://github.com/Danielku15) - The tab rendering engine
+Browser preferences stay local until you choose **Save to Server** or **Load from Server** in Settings. Loading replaces your local preferences. Saving replaces the shared defaults for everyone who
+loads them. When upgrading from the account-based version, the server imports the previous account's settings if shared settings are absent.
 
 ## Development
 
-- Install Deno from https://deno.land/
-- Install dependencies:
+From the repository root, run `deno install` and `deno task install-deps`, then `deno task dev`. Open the URL printed by Vite for hot reload. The development frontend listens on all interfaces and
+expects the backend on port 47777.
 
-```bash
-# Install backend dependencies
-deno install
-
-# Install frontend dependencies
-cd frontend && deno install
-cd ..
-
-# Start development server (Hot Reload enabled)
-deno task dev
+```sh
+deno task check
+deno task test
+(cd frontend && deno run -A npm:@playwright/test install chromium)
+deno task e2e
 ```
 
-## Release (Maintainers)
+The [Deno Check workflow](.github/workflows/deno-check.yml) runs on pushes and pull requests to `master`. For the full browser suite, install Firefox and WebKit through Playwright as well, then run
+`deno task e2e-all`.
 
-Use the [Release workflow](https://github.com/louislam/its-mytabs/actions/workflows/release.yml) with a semver version greater than the latest one, or run the same script locally when Actions is
-unavailable:
+## Credits and license
 
-```bash
-# Everything: Windows zip, Docker image, tag and GitHub release
-deno task release 1.8.0
+Original project by [Louis Lam](https://github.com/louislam/its-mytabs). The player interface is inspired by the [alphaTab Playground](https://alphatab.net/playground). The bundled demo is a bass
+arrangement of “Hare no Hi ni” (ハレの日に) by Reira Ushio (汐れいら).
 
-# Or one step at a time
-deno task release 1.8.0 --check
-deno task release 1.8.0 --windows
-deno task release 1.8.0 --docker
-deno task release 1.8.0 --publish
-```
-
-Local runs need `docker login` for Docker Hub and ghcr.io, plus an authenticated `gh` CLI.
+The application is available under the [MIT License](LICENSE).
