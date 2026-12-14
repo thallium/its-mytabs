@@ -132,10 +132,11 @@ export default defineComponent({
 
 <template>
     <div class="container-fluid home-container">
-        <div class="row" v-if="ready">
+        <div class="library-grid" v-if="ready">
             <!-- Column 1: Tab List with search -->
-            <div class="col-md-12 col-lg-4 order-3 order-lg-0 home-col-tablist">
-                <div class="search-section mb-3 pe-3 ps-3">
+            <div class="home-col-tablist">
+                <h4 class="section-heading">All Tabs</h4>
+                <div class="search-section mb-3">
                     <div class="input-group">
                         <span class="input-group-text">
                             <font-awesome-icon icon="magnifying-glass" />
@@ -162,7 +163,7 @@ export default defineComponent({
                     </div>
                 </div>
 
-                <div class="mb-2 ms-3">
+                <div class="mb-2 ms-2">
                     Total Tabs: {{ tabList.length }}
                     <span v-if="searchQuery" class="text-muted">
                         ({{ filteredTabList.length }} shown)
@@ -170,8 +171,8 @@ export default defineComponent({
                 </div>
 
                 <template v-if="this.setting.groupByArtist && groupedTabs">
-                    <div v-for="group in groupedTabs" :key="group.displayName" class="mb-4 ms-3">
-                        <h4>{{ group.displayName }}</h4>
+                    <div v-for="group in groupedTabs" :key="group.displayName" class="mb-4">
+                        <h5 class="ms-2">{{ group.displayName }}</h5>
 
                         <TabItem
                             v-for="tab in group.tabs"
@@ -208,8 +209,8 @@ export default defineComponent({
             </div>
 
             <!-- Column 2: Recent Tabs -->
-            <div class="col-md-12 col-lg-4 order-1 order-lg-0 box box-left">
-                <div class="ms-3 mb-2">
+            <div class="box box-left">
+                <div class="section-heading">
                     <h4>Recent Tabs</h4>
                 </div>
 
@@ -228,8 +229,8 @@ export default defineComponent({
             </div>
 
             <!-- Column 3: Fav Tabs -->
-            <div class="col-md-12 col-lg-4 order-2 order-lg-0 box box-right">
-                <div class="ms-3 mb-2">
+            <div class="box box-right">
+                <div class="section-heading">
                     <h4>Favorite Tabs</h4>
                 </div>
 
@@ -251,54 +252,34 @@ export default defineComponent({
 </template>
 
 <style scoped lang="scss">
-@import "../styles/vars.scss";
-
-.artist-group {
-    h3 {
-        margin-bottom: 8px;
-        margin-top: 20px;
+.library-grid {
+    display: grid;
+    gap: 14px;
+    > div {
+        min-width: 0;
+        padding: 14px;
+        background: var(--paper);
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        overflow-wrap: anywhere;
     }
-}
-
-h4 {
-    color: $color2-dark;
-}
-
-.box {
-    background-color: rgba(0, 0, 0, 0.16);
-    padding: 25px;
-
-    // Not Mobile
-    .desktop & {
-        position: sticky;
-        top: 20px;
-        align-self: flex-start;
-        height: calc(100vh - 160px);
-        overflow-y: auto;
-
-        &.box-left {
-            border-radius: 25px 0 0 25px;
-            border-right: 1px solid rgba(255, 255, 255, 0.04);
-        }
-
-        &.box-right {
-            border-radius: 0 25px 25px 0;
+    @media (min-width: 992px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        > div {
+            height: calc(100dvh - 100px);
+            overflow-y: auto;
         }
     }
-
-    .mobile & {
-        margin-bottom: 25px;
-    }
 }
-
+.home-container {
+    padding: 0;
+}
+.section-heading {
+    margin: 4px 8px 16px;
+}
 .empty-msg {
     text-align: center;
-    color: $color2-dark;
-    font-size: 1.1rem;
-    margin-top: 20px;
-}
-
-.desktop .home-container {
-    padding-right: 26px;
+    padding: 26px 0;
+    border-top: 1px solid var(--edge);
 }
 </style>

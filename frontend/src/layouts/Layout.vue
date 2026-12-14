@@ -2,6 +2,8 @@
 import { useRoute } from "vue-router";
 import { Notifications } from "@kyvg/vue3-notification";
 import { computed, ref } from "vue";
+import { colorTheme } from "../app.ts";
+
 const route = useRoute();
 
 // @ts-ignore
@@ -10,11 +12,11 @@ const hideFooter = computed(() => route.meta?.hideFooter);
 </script>
 
 <template>
-    <div>
+    <div :class='{ workspace: !hideFooter, light: colorTheme === "light" }' :data-bs-theme="hideFooter ? undefined : colorTheme">
         <!-- Add :key to disable vue router re-use the same component -->
         <router-view :key="route.fullPath" />
 
-        <footer v-if="!hideFooter" class="my-5">
+        <footer v-if="!hideFooter" class="py-4">
             It's MyTabs
             <span class="version me-3">{{ version }}</span>
             <a href="https://github.com/louislam/its-mytabs" target="_blank">GitHub</a>
@@ -24,16 +26,6 @@ const hideFooter = computed(() => route.meta?.hideFooter);
     </div>
 </template>
 
-<style lang="scss" scoped>
-@import "../styles/vars.scss";
-
-footer {
-    text-align: center;
-    font-size: 0.9rem;
-    color: $color2-dark;
-
-    a {
-        color: $color2-dark;
-    }
-}
+<style lang="scss">
+@use "../styles/workspace";
 </style>

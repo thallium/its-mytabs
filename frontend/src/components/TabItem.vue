@@ -59,9 +59,11 @@ export default defineComponent({
 </script>
 
 <template>
-    <div class="tab-item rounded">
+    <div class="tab-item">
         <button
             class="fav-btn"
+            aria-label="Favorite"
+            :aria-pressed="tab.fav"
             @click="toggleFav"
             :class='{ "fav-active": tab.fav }'
         >
@@ -87,55 +89,56 @@ export default defineComponent({
 </template>
 
 <style scoped lang="scss">
-@import "../styles/vars.scss";
-
 .tab-item {
     display: flex;
-    transition: background-color 0.1s;
-    padding: 10px;
-
-    &:hover {
-        background-color: rgba(0, 0, 0, 0.05);
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 7px;
+    &:hover,
+    &:focus-within {
+        background: var(--panel);
     }
-
     .fav-btn {
         background: none;
         border: none;
-        font-size: 14px;
-        color: #9e9e9e;
-        cursor: pointer;
-        padding: 0;
-        margin-right: 12px;
-        align-self: center;
-        transition: color 0.2s;
-
-        &:hover {
-            color: #ffa500;
-        }
-
+        color: var(--muted);
+        padding: 4px 0;
+        &:hover,
         &.fav-active {
-            color: #ffa500;
+            color: #e59b19;
         }
     }
-
     .info {
-        flex-grow: 1;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-
-        .title {
-            font-size: 16px;
-        }
-
-        .artist {
-            font-size: 13px;
-            color: $color2-dark;
+        flex: 1;
+        min-width: 0;
+        color: var(--ink);
+        font-weight: 550;
+        &:hover {
+            color: var(--blue);
         }
     }
-
-    button {
-        align-self: center;
+    .artist {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+    }
+    .action-buttons .btn {
+        border-radius: 7px;
+        width: 30px;
+        padding: 5px;
+        background: transparent;
+        color: var(--muted);
+        border-color: transparent;
+        &:hover,
+        &:focus-visible {
+            background: var(--paper);
+            color: var(--blue);
+            border-color: currentColor;
+        }
+        &.btn-danger:hover {
+            color: var(--danger);
+        }
     }
 }
 </style>

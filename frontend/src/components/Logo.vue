@@ -23,7 +23,7 @@ export default {
 
 <style scoped lang="scss">
 .navbar-brand {
-    $width: 100px;
+    $width: 42px;
     width: $width;
     height: $width;
     transition: opacity 0.2s ease-in-out;

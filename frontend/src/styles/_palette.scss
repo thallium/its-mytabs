@@ -1,0 +1,18 @@
+@mixin palette {
+    --ink: #273247;
+    --muted: #687488;
+    --edge: #dfe3eb;
+    --blue: #4669a9;
+    --panel: #eef2f8;
+    --paper: #fff;
+}
+@mixin dark-palette {
+    &:not(.light) {
+        --paper: #212529;
+        --panel: #303742;
+        --edge: #434d5d;
+        --ink: #f1f4f9;
+        --muted: #b1bdce;
+        --blue: #92b7f5;
+    }
+}

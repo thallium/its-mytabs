@@ -1,5 +1,6 @@
 <script>
 import { defineComponent } from "vue";
+import { FileMusic } from "@lucide/vue";
 import Vue3Dropzone from "@jaxtheprime/vue3-dropzone";
 import "@jaxtheprime/vue3-dropzone/dist/style.css";
 import { notify } from "@kyvg/vue3-notification";
@@ -9,7 +10,7 @@ import { supportedFormatCommaString } from "../../../backend/common.js";
 const alphaTab = await import("@coderline/alphatab");
 
 export default defineComponent({
-    components: { Vue3Dropzone },
+    components: { FileMusic, Vue3Dropzone },
     data() {
         return {
             files: [],
@@ -106,7 +107,7 @@ export default defineComponent({
 
 <template>
     <div class="container my-container">
-        <div class="display-6 mb-4 mt-5">Upload Guitar Pro or MusicXML files</div>
+        <h1 class="mb-4">Upload Guitar Pro or MusicXML files</h1>
 
         <Vue3Dropzone
             v-model="files"
@@ -115,6 +116,9 @@ export default defineComponent({
             :maxFiles="10"
             @error="dropzoneError"
         >
+            <template #placeholder-img>
+                <FileMusic class="upload-icon" />
+            </template>
             <template #title>Drop your tabs here</template>
             <template #description>Supports {{ supportedFormatCommaString }}</template>
         </Vue3Dropzone>
@@ -127,16 +131,14 @@ export default defineComponent({
             {{ isUploading ? "Uploading..." : "Upload" }}
         </button>
 
-        <ul class="mt-3">
+        <ul class="mt-3 templates">
             <li>
-                <a href="#" @click.prevent='createEmpty("bass")' class="me-3">Create Empty Bass Tab</a>
+                <a href="#" @click.prevent='createEmpty("bass")'>Create Empty Bass Tab</a>
             </li>
             <li>
                 <a href="#" @click.prevent='createEmpty("guitar")'>Create Empty Guitar Tab</a>
             </li>
         </ul>
-
-        <div></div>
 
         <h4 class="mt-5">Free Resources</h4>
 

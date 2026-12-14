@@ -1,7 +1,7 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import { SettingSchema } from "../zod.ts";
-import { baseURL, checkFetch, generalError, getSetting, successMessage } from "../app.js";
+import { baseURL, checkFetch, colorTheme, generalError, getSetting, successMessage } from "../app.js";
 import { ScrollMode } from "@coderline/alphatab";
 
 export default defineComponent({
@@ -110,6 +110,7 @@ export default defineComponent({
         setting: {
             handler(newSetting) {
                 const parsedSetting = SettingSchema.parse(newSetting);
+                colorTheme.value = parsedSetting.scoreColor;
                 localStorage.setItem("userSetting", JSON.stringify(parsedSetting));
             },
             deep: true,
@@ -137,7 +138,7 @@ export default defineComponent({
 
         <!-- Score Color Dropdown -->
         <div class="mb-3">
-            <label for="scoreColor" class="form-label">Tab/Score Color</label>
+            <label for="scoreColor" class="form-label">App and score color</label>
             <select id="scoreColor" class="form-select" v-model="setting.scoreColor">
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
@@ -251,7 +252,7 @@ export default defineComponent({
         <div class="mb-3">
             <label class="form-label" v-if="!demo">Shared server settings</label>
 
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
                 <button v-if="!demo" class="btn btn-secondary" :disabled="isProcessing" @click.prevent="loadFromServer">Load from Server</button>
                 <button v-if="!demo" class="btn btn-secondary" :disabled="isProcessing" @click.prevent="saveToServer">Save to Server</button>
                 <button class="btn btn-danger" :disabled="isProcessing" @click.prevent="resetToDefault">Reset Local</button>

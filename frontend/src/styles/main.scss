@@ -87,7 +87,7 @@ body.at-selection-handle-drag {
 }
 
 @include color-mode(dark) {
-    .form-control {
+    .main .form-control {
         background-color: $dark1;
 
         &:focus {
@@ -98,15 +98,9 @@ body.at-selection-handle-drag {
     }
 }
 
-@include color-mode(light) {}
-
 a {
     text-decoration: none;
     transition: color 0.2s;
-}
-
-.form-select {
-    background-color: $dark1;
 }
 
 .form-floating {

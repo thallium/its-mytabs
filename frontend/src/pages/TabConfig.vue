@@ -2,6 +2,7 @@
 import { defineComponent } from "vue";
 import { baseURL, checkFetch, convertAlphaTexSyncPoint, generalError } from "../app.js";
 import { notify } from "@kyvg/vue3-notification";
+import { FileMusic } from "@lucide/vue";
 import Vue3Dropzone from "@jaxtheprime/vue3-dropzone";
 import { supportedAudioFormatCommaString, supportedFormatCommaString } from "../../../backend/common.js";
 import SyncOptions from "../components/SyncOptions.vue";
@@ -10,7 +11,7 @@ import { FontAwesomeIcon } from "../icon.ts";
 const alphaTab = await import("@coderline/alphatab");
 
 export default defineComponent({
-    components: { SyncOptions, Vue3Dropzone, FontAwesomeIcon },
+    components: { FileMusic, SyncOptions, Vue3Dropzone, FontAwesomeIcon },
     data() {
         return {
             tabID: -1,
@@ -559,7 +560,7 @@ export default defineComponent({
 
 <template>
     <div class="my-container container" v-if="!isLoading">
-        <div class="mt-4 mb-4">
+        <div class="mb-4">
             <router-link :to="`/tab/${tab.id}`" class="btn btn-primary">
                 <font-awesome-icon :icon='["fas", "arrow-left"]' />
                 Back to Tab
@@ -744,7 +745,8 @@ export default defineComponent({
                     :maxFileSize="100"
                     @error="dropzoneError"
                 >
-                    <template #placeholder-img>&nbsp;
+                    <template #placeholder-img>
+                        <FileMusic class="upload-icon" />
                     </template>
                     <template #title>
                         Drop your audio file here
@@ -779,6 +781,9 @@ export default defineComponent({
                 :maxFileSize="500"
                 @error="dropzoneError"
             >
+                <template #placeholder-img>
+                    <FileMusic class="upload-icon" />
+                </template>
                 <template #title>
                     Drop your tab here
                 </template>
@@ -801,8 +806,14 @@ export default defineComponent({
     display: flex;
     gap: 10px;
 
-    a {
-        //text-decoration: underline;
+    .btn-group {
+        width: 100%;
+    }
+    @media (max-width: 420px) {
+        .btn {
+            padding-inline: 4px;
+            font-size: 12px;
+        }
     }
 }
 
@@ -811,9 +822,18 @@ export default defineComponent({
     display: flex;
     gap: 15px;
     align-items: flex-start;
-    border-bottom: 1px solid #333;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--edge);
+    > *,
+    audio {
+        max-width: 100%;
+    }
+    .btn-group {
+        flex-wrap: wrap;
+    }
     .info {
-        flex-grow: 1;
+        min-width: 0;
+        flex: 1 1 280px;
     }
     .buttons {
         align-self: center;

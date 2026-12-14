@@ -1,10 +1,7 @@
+@use "palette";
+
 .main {
-    --ink: #273247;
-    --muted: #687488;
-    --edge: #dfe3eb;
-    --blue: #4669a9;
-    --panel: #eef2f8;
-    --paper: #fff;
+    @include palette.palette;
     --side: 0px;
     position: fixed;
     inset: 0;
@@ -17,16 +14,9 @@
     font: 12px/1.4 system-ui, sans-serif;
     accent-color: var(--blue);
 
+    @include palette.dark-palette;
     &:has(.track-list) {
         --side: 280px;
-    }
-    &:not(.light) {
-        --paper: #212529;
-        --panel: #303742;
-        --edge: #434d5d;
-        --ink: #f1f4f9;
-        --muted: #b1bdce;
-        --blue: #92b7f5;
     }
     button,
     a {
@@ -401,6 +391,7 @@
     @media (max-width: 799px) {
         padding: 0 5px 5px;
         grid-template-rows: 62px minmax(0, 1fr) 56px;
+        @include palette.dark-palette;
         &:has(.track-list) {
             --side: 0px;
         }

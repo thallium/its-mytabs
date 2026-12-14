@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import { io } from "socket.io-client";
 import { midiProgramCodeList } from "../../backend/common.ts";
 import { notify } from "@kyvg/vue3-notification";
@@ -225,3 +226,5 @@ export async function releaseWakeLock() {
         console.error(`${err.name}, ${err.message}`);
     }
 }
+
+export const colorTheme = ref(getSetting().scoreColor);
