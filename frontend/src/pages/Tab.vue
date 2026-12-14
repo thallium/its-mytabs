@@ -878,10 +878,12 @@ export default defineComponent({
                     if (!revealCursor || event.currentTick <= 0) return;
                     revealCursor = false;
                     // alphaTab resolves the beat and places its cursor on consecutive frames.
-                    requestAnimationFrame(() => requestAnimationFrame(() => {
-                        if (this.api !== api) return;
-                        this.$refs.viewport.querySelector(".at-cursor-beat")?.scrollIntoView({ block: "center", inline: "nearest" });
-                    }));
+                    requestAnimationFrame(() =>
+                        requestAnimationFrame(() => {
+                            if (this.api !== api) return;
+                            this.$refs.viewport.querySelector(".at-cursor-beat")?.scrollIntoView({ block: "center", inline: "nearest" });
+                        })
+                    );
                 });
 
                 // Custom selection handles + "click keeps the selection" behavior

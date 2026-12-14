@@ -90,10 +90,14 @@ export async function getConfigJSON(id: string, excludeAudio = false): Promise<C
                     using file = await Deno.open(getTabFilePath(tab));
                     const header = new Uint8Array(1024);
                     const count = await file.read(header);
-                    if (count) recoverGpMetadata(tab, header.subarray(0, count));
+                    if (count) {
+                        recoverGpMetadata(tab, header.subarray(0, count));
+                    }
                 } catch (error) {
                     // A missing score can still be relinked using the stored config.
-                    if (!(error instanceof Deno.errors.NotFound)) console.warn("Cannot read score metadata", error);
+                    if (!(error instanceof Deno.errors.NotFound)) {
+                        console.warn("Cannot read score metadata", error);
+                    }
                 }
             }
 
