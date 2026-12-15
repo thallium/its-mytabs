@@ -1,3 +1,4 @@
+import "./gp5.ts";
 import { createApp } from "vue";
 
 import App from "./App.vue";
